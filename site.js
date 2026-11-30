@@ -195,3 +195,21 @@ if (currentNavPage?.getAttribute("href") === "index.html") {
   updateCurrentNav();
   window.addEventListener("hashchange", updateCurrentNav);
 }
+
+const eventTicker = document.querySelector(".event-ticker");
+if (eventTicker) {
+  const tickerToggle = eventTicker.querySelector(".event-ticker-toggle");
+  tickerToggle.hidden = false;
+  tickerToggle.addEventListener("click", () => {
+    const paused = eventTicker.toggleAttribute("data-paused");
+    tickerToggle.textContent = paused ? "Retomar faixa" : "Pausar faixa";
+  });
+}
+
+const deliveryVideoSection = document.querySelector(".market-video");
+if (deliveryVideoSection) {
+  const deliveryVideo = deliveryVideoSection.querySelector("video");
+  deliveryVideoSection.addEventListener("toggle", () => {
+    if (!deliveryVideoSection.open) deliveryVideo.pause();
+  });
+}
