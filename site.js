@@ -148,3 +148,50 @@ if (market) {
   };
   render();
 }
+
+const reviewTrack = document.querySelector(".review-screenshots");
+if (reviewTrack) {
+  const reviewControls = document.querySelector(".review-controls");
+  const [firstReview, secondReview] = reviewTrack.children;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  reviewControls.hidden = false;
+  reviewControls.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const direction = Number(button.dataset.reviewStep);
+      const step = secondReview.offsetLeft - firstReview.offsetLeft;
+      const end = reviewTrack.scrollWidth - reviewTrack.clientWidth;
+      const current = reviewTrack.scrollLeft;
+      let target = current + direction * step;
+
+      if (direction > 0 && current >= end - 1) target = 0;
+      if (direction < 0 && current <= 1) target = end;
+
+      reviewTrack.scrollTo({
+        left: target,
+        behavior: reducedMotion.matches ? "auto" : "smooth",
+      });
+    });
+  });
+}
+
+const primaryNav = document.querySelector(".shop-nav");
+const currentNavPage = primaryNav?.querySelector('[aria-current="page"]');
+if (currentNavPage?.getAttribute("href") === "index.html") {
+  const navLinks = [...primaryNav.querySelectorAll("a")];
+
+  const updateCurrentNav = () => {
+    const hash = window.location.hash;
+    const currentSection = hash && navLinks.find(
+      (link) => link.getAttribute("href") === `index.html${hash}`,
+    );
+    navLinks.forEach((link) => link.removeAttribute("aria-current"));
+    (currentSection || currentNavPage).setAttribute(
+      "aria-current",
+      currentSection ? "location" : "page",
+    );
+  };
+
+  updateCurrentNav();
+  window.addEventListener("hashchange", updateCurrentNav);
+}
