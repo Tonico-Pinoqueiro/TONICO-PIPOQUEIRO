@@ -1,17 +1,16 @@
 (async () => {
   const config = window.tonicoDeliveryConfig;
-  const login = document.querySelector(".delivery-login");
   const status = document.querySelector("#delivery-login-status");
   const enter = document.querySelector("#delivery-sign-in");
   const market = document.querySelector(".delivery-market");
-  const video = market.querySelector("video");
+  const signOut = document.querySelector("#delivery-sign-out");
   const adminButton = document.querySelector("#delivery-admin-open");
   const admin = document.querySelector("#delivery-admin");
   const orders = document.querySelector("#delivery-admin-orders");
   const more = document.querySelector("#delivery-admin-more");
   const adminStatus = document.querySelector("#delivery-admin-status");
   if (!config?.url || !config.publicKey || !window.supabase) {
-    status.textContent = "O acesso ao Delivery ainda não está disponível.";
+    status.textContent = "O login com Google ainda não foi ativado. Você pode continuar navegando pelo cardápio.";
     return;
   }
   const client = supabase.createClient(config.url, config.publicKey, { auth: { flowType: "pkce" } });
@@ -25,6 +24,7 @@
       if (key === "q") redirectTo.searchParams.set(key, value);
     }
     try {
+      sessionStorage.setItem("tonico-delivery-checkout", "1");
       const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo.href } });
       if (error) throw error;
     } catch {
@@ -32,7 +32,7 @@
       enter.disabled = false;
     }
   });
-  document.querySelector("#delivery-sign-out").addEventListener("click", async () => {
+  signOut.addEventListener("click", async () => {
     const { error } = await client.auth.signOut();
     if (error) location.reload();
   });
@@ -44,12 +44,11 @@
       location.reload();
       return;
     }
-    login.hidden = Boolean(user);
-    market.hidden = !user;
+    signOut.hidden = !user;
     if (!user || activeId === user.id) return;
     activeId = user.id;
     market.querySelector('[name="email"]').value = user.email ?? "";
-    video.play().catch(() => {});
+    setTimeout(() => market.dispatchEvent(new Event("tonico:checkout-ready")), 0);
     setTimeout(async () => {
       const { data } = await client.rpc("tonico_is_admin");
       adminButton.hidden = data !== true;

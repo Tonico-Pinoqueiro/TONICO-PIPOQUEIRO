@@ -52,14 +52,44 @@ if (promo) {
 }
 const market = document.querySelector(".delivery-market");
 if (market) {
-  const cart = [];
+  const cartKey = "tonico-delivery-cart";
+  let savedCart;
+  try {
+    savedCart = JSON.parse(sessionStorage.getItem(cartKey));
+  } catch {}
+  const cart = Array.isArray(savedCart) ? savedCart : [];
   let sending = false;
   let orderId;
   const receipt = market.querySelector(".market-cart");
   const list = receipt.querySelector("ul");
   const form = receipt.querySelector("form");
+  const checkoutButton = market.querySelector("#delivery-checkout-open");
+  const loginDialog = market.querySelector("#delivery-checkout-login");
+  const checkoutStorageKey = "tonico-delivery-checkout";
+  function showCheckout() {
+    if (!cart.length) return;
+    if (!window.tonicoDelivery?.user) {
+      if (!loginDialog.open) loginDialog.showModal();
+      return;
+    }
+    if (loginDialog.open) loginDialog.close();
+    form.hidden = false;
+    checkoutButton.hidden = true;
+    form.scrollIntoView({ block: "nearest" });
+    form.elements.namedItem("name").focus({ preventScroll: true });
+  }
+  checkoutButton.onclick = showCheckout;
+  market.querySelector("#delivery-login-close").onclick = () => loginDialog.close();
+  market.addEventListener("tonico:checkout-ready", () => {
+    try {
+      if (sessionStorage.getItem(checkoutStorageKey) === "1") {
+        sessionStorage.removeItem(checkoutStorageKey);
+        showCheckout();
+      }
+    } catch {}
+  });
   const address = form.elements.address;
-  const productDialog = market.querySelector(".product-dialog");
+  const productDialog = market.querySelector(".product-dialog:not(.delivery-login)");
   const search = new URLSearchParams(location.search).get("q")?.trim() || "";
   const normalize = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   const status = receipt.querySelector('[aria-live]');
@@ -70,7 +100,14 @@ if (market) {
     const count = cart.reduce((total, line) => total + line.quantity, 0);
     status.textContent = count ? count + (count === 1 ? " item" : " itens") : "Seu carrinho está vazio.";
     cartLink.textContent = "Carrinho (" + count + ") →";
+    checkoutButton.disabled = !count || sending;
+    if (!count) form.hidden = true;
+    checkoutButton.hidden = !form.hidden;
     form.querySelector('[type="submit"]').disabled = !count || sending;
+    try {
+      if (count) sessionStorage.setItem(cartKey, JSON.stringify(cart));
+      else sessionStorage.removeItem(cartKey);
+    } catch {}
     list.replaceChildren();
     for (const line of cart) {
       const row = document.createElement("li");
@@ -144,7 +181,7 @@ if (market) {
   form.onsubmit = async event => {
     event.preventDefault();
     const fields = new FormData(form);
-    const result = form.querySelector(".order-result");
+    const result = receipt.querySelector(".order-result");
     const name = fields.get("name").trim();
     const phone = fields.get("phone").replace(/[^0-9]/g, "");
     if (sending || !cart.length || !window.tonicoDelivery?.user) return;
