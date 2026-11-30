@@ -98,6 +98,9 @@ if (orderButtons.length) {
   tonicoCart.subscribe(renderDrawer);
   renderDrawer();
   for (const button of orderButtons) button.onclick = () => drawer.showModal();
+  for (const link of document.querySelectorAll('a[href="#meu-pedido"]')) {
+    link.addEventListener("click", event => { event.preventDefault(); drawer.showModal(); });
+  }
   checkout.onclick = () => {
     drawer.close();
     if (window.tonicoShowCheckout) window.tonicoShowCheckout();
