@@ -306,3 +306,70 @@
 #delivery-admin-orders article { background: #fff; border: 1px solid #dce5f6; padding: 1rem; margin-top: 1rem; overflow-wrap: anywhere; }
 .market-cart form a { text-decoration: underline; }
 @media (max-width: 720px) { .delivery-app { grid-template-columns: 1fr; } }
+
+#delivery-checkout-login {
+  position: fixed;
+  inset: 0;
+  width: min(94vw, 850px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 22px;
+  background: #fffaf0;
+  color: var(--ink);
+  box-shadow: 0 24px 70px #07144155;
+}
+
+#delivery-checkout-login::backdrop { background: #071441b0; }
+
+.delivery-login-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+}
+
+.delivery-login-art {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1.2rem;
+  padding: 2rem;
+  background: radial-gradient(circle at 50% 65%, #ffdb87, #ffb33f);
+}
+
+.delivery-login-logo { width: min(100%, 155px); height: auto; }
+.delivery-login-popcorn { width: min(100%, 235px); height: auto; border-radius: 20px; }
+
+.delivery-login-content {
+  display: grid;
+  align-content: center;
+  justify-items: stretch;
+  gap: .9rem;
+  padding: clamp(2rem, 5vw, 4rem) clamp(1.25rem, 4vw, 3rem);
+  text-align: left;
+}
+.tonico .delivery-login-content h2 { margin: 0; font-size: clamp(2rem, 4vw, 3.25rem); }
+.delivery-login-content p { margin: 0; }
+.delivery-login-content a { justify-self: start; text-decoration: underline; font-size: .9rem; }
+#delivery-sign-in {
+  min-height: 48px;
+  padding: .65rem 1rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 850;
+  cursor: pointer;
+}
+#delivery-sign-in:disabled { opacity: .55; cursor: default; }
+#delivery-login-status:empty { display: none; }
+#delivery-login-status { font-size: .9rem; }
+.delivery-login-close { z-index: 1; background: #fff; border-radius: 50%; }
+
+@media (max-width: 620px) {
+  .delivery-login-layout { grid-template-columns: 1fr; }
+  .delivery-login-art { display: flex; justify-content: center; padding: .9rem 3rem .9rem 1rem; }
+  .delivery-login-logo { width: min(45%, 120px); }
+  .delivery-login-popcorn { width: 85px; border-radius: 10px; }
+  .delivery-login-content { padding: 1.5rem; }
+}
