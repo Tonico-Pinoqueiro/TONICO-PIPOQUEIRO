@@ -10,7 +10,12 @@
   const more = document.querySelector("#delivery-admin-more");
   const adminStatus = document.querySelector("#delivery-admin-status");
   if (!config?.url || !config.publicKey || !window.supabase) {
-    status.textContent = "O login com Google ainda não foi ativado. Você pode continuar navegando pelo cardápio.";
+    // Botão liberado; o login real começa a funcionar assim que delivery-config.js for preenchido.
+    enter.disabled = false;
+    enter.addEventListener("click", () => {
+      status.textContent = "O login com Google está sendo configurado pelo Tonico. Enquanto isso, envie seu pedido pelo WhatsApp abaixo — seus itens já vão na mensagem.";
+      document.querySelector("#delivery-whatsapp-order")?.focus();
+    });
     return;
   }
   const client = supabase.createClient(config.url, config.publicKey, { auth: { flowType: "pkce" } });
