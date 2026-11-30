@@ -53,6 +53,8 @@ if (promo) {
 const market = document.querySelector(".delivery-market");
 if (market) {
   const cart = [];
+  let sending = false;
+  let orderId;
   const receipt = market.querySelector(".market-cart");
   const list = receipt.querySelector("ul");
   const form = receipt.querySelector("form");
@@ -68,7 +70,7 @@ if (market) {
     const count = cart.reduce((total, line) => total + line.quantity, 0);
     status.textContent = count ? count + (count === 1 ? " item" : " itens") : "Seu carrinho está vazio.";
     cartLink.textContent = "Carrinho (" + count + ") →";
-    form.querySelector('[type="submit"]').disabled = !count;
+    form.querySelector('[type="submit"]').disabled = !count || sending;
     list.replaceChildren();
     for (const line of cart) {
       const row = document.createElement("li");
@@ -139,12 +141,40 @@ if (market) {
     address.required = mode.value === "Entrega";
     address.closest("label").hidden = !address.required;
   };
-  form.onsubmit = event => {
+  form.onsubmit = async event => {
     event.preventDefault();
-    const name = form.elements.namedItem("name").value.trim();
-    if (!cart.length || !name || (address.required && !address.value.trim())) return;
-    const order = ["Olá, Tonico! Quero fazer um pedido.", ...cart.map(line => line.quantity + " × " + line.name + (line.note ? " (" + line.note + ")" : "")), "Nome: " + name, "Modalidade: " + mode.value, address.required ? "Endereço em São José dos Campos: " + address.value.trim() : "", "Pode confirmar disponibilidade, valores, pedido mínimo e prazo?"].filter(Boolean).join("\n");
-    window.open(whatsapp + "?text=" + encodeURIComponent(order), "_blank", "noopener,noreferrer");
+    const fields = new FormData(form);
+    const result = form.querySelector(".order-result");
+    const name = fields.get("name").trim();
+    const phone = fields.get("phone").replace(/[^0-9]/g, "");
+    if (sending || !cart.length || !window.tonicoDelivery?.user) return;
+    if (!name || phone.length < 10 || phone.length > 15 || (address.required && !address.value.trim())) {
+      result.textContent = "Confira o nome, o telefone com DDD e o endereço de entrega.";
+      return;
+    }
+    sending = true;
+    orderId ??= crypto.randomUUID();
+    render();
+    try {
+      const { error } = await window.tonicoDelivery.client.rpc("tonico_submit_order", {
+        order_id: orderId,
+        order_name: name,
+        order_email: fields.get("email").trim(),
+        order_phone: phone,
+        order_mode: mode.value,
+        order_address: address.required ? address.value.trim() : null,
+        order_items: cart,
+      });
+      if (error) throw error;
+      cart.length = 0;
+      orderId = undefined;
+      result.textContent = "Pedido recebido. O Tonico entrará em contato para confirmar valores e disponibilidade.";
+    } catch {
+      result.textContent = "Não foi possível confirmar o envio. Tente novamente.";
+    } finally {
+      sending = false;
+      render();
+    }
   };
   render();
 }
@@ -211,5 +241,32 @@ if (deliveryVideoSection) {
   const deliveryVideo = deliveryVideoSection.querySelector("video");
   deliveryVideoSection.addEventListener("toggle", () => {
     if (!deliveryVideoSection.open) deliveryVideo.pause();
+  });
+}
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("app-worker.js").catch(() => {});
+}
+
+const installButton = document.querySelector(".app-install");
+if (installButton) {
+  const help = document.querySelector(".app-install-help");
+  let installPrompt;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+  });
+  installButton.onclick = async () => {
+    if (installPrompt) {
+      const prompt = installPrompt;
+      installPrompt = null;
+      await prompt.prompt();
+    } else {
+      help.hidden = !help.hidden;
+    }
+  };
+  window.addEventListener("appinstalled", () => {
+    installButton.hidden = true;
+    help.hidden = true;
   });
 }
