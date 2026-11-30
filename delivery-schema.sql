@@ -184,3 +184,16 @@ grant execute on function public.admin_change_password(text,text) to anon, authe
 -- insert into public.delivery_admin (id, password_hash)
 -- values (1, extensions.crypt('SUA-SENHA', extensions.gen_salt('bf')))
 -- on conflict (id) do update set password_hash = excluded.password_hash;
+
+-- ---------------------------------------------------------------
+-- Atualização (30/11/2026): status "pronto", preços nos itens,
+-- token no painel e endereço no acompanhamento (para pedir o Uber).
+-- Já aplicada no projeto tonico-delivery.
+-- ---------------------------------------------------------------
+alter table public.delivery_orders drop constraint if exists delivery_orders_status_check;
+alter table public.delivery_orders add constraint delivery_orders_status_check
+  check (status in ('recebido', 'aceito', 'preparando', 'pronto', 'a_caminho', 'entregue', 'cancelado'));
+-- place_order: aceita "price" (número ou null) em cada item.
+-- track_order: devolve também "address" (só do próprio pedido, pelo link secreto).
+-- admin_list_orders: devolve também "token" (para o link de acompanhamento).
+-- admin_set_status: aceita "pronto".

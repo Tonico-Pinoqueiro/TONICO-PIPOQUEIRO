@@ -70,17 +70,50 @@ const tonicoStore = {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
   },
 };
+const tonicoWhatsapp = () => tonicoApi.config().whatsapp || "5512997546986";
+
+// ---------- Preços ----------
+const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function priceOf(name) {
+  const value = tonicoApi.config().prices?.[name];
+  return typeof value === "number" && value > 0 ? value : null;
+}
+function totalsOf(items) {
+  let total = 0;
+  let missing = 0;
+  for (const line of items) {
+    const price = typeof line.price === "number" ? line.price : priceOf(line.name);
+    if (price == null) missing += 1;
+    else total += price * line.quantity;
+  }
+  return { total: Math.round(total * 100) / 100, missing, complete: items.length > 0 && !missing };
+}
+function lineText(line) {
+  const price = typeof line.price === "number" ? line.price : priceOf(line.name);
+  return line.quantity + " × " + line.name + (line.note ? " (" + line.note + ")" : "") + (price ? " — " + money(price * line.quantity) : "");
+}
+const deliveryNote = "Entrega por conta do cliente: quando o pedido estiver pronto, você recebe o link para pedir o Uber e paga a corrida direto no app.";
+
+// ---------- Status ----------
 const tonicoStatus = {
-  recebido: "Pedido recebido",
-  aceito: "Pedido aceito",
+  recebido: "Aguardando pagamento",
+  aceito: "Pagamento confirmado",
   preparando: "Preparando",
+  pronto: "Pronto",
   a_caminho: "A caminho",
   entregue: "Entregue",
   cancelado: "Cancelado",
 };
-const tonicoStatusFor = (status, mode) => mode === "Retirada na loja"
-  ? ({ a_caminho: "Pronto para retirar", entregue: "Retirado" }[status] || tonicoStatus[status])
-  : tonicoStatus[status];
+function tonicoStatusFor(status, mode) {
+  const pickup = mode === "Retirada na loja";
+  if (status === "pronto") return pickup ? "Pronto para retirar" : "Pronto! Peça o Uber";
+  if (status === "entregue" && pickup) return "Retirado";
+  return tonicoStatus[status];
+}
+const stepsFor = mode => mode === "Retirada na loja"
+  ? ["recebido", "aceito", "preparando", "pronto", "entregue"]
+  : ["recebido", "aceito", "preparando", "pronto", "a_caminho", "entregue"];
+
 const formatPhone = digits => {
   const d = String(digits).replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
   if (d.length === 11) return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
@@ -104,47 +137,131 @@ async function copyText(text, button) {
     setTimeout(() => { button.textContent = label; }, 1800);
   }
 }
-function paymentBox(payment) {
+
+// ---------- Pix copia e cola (BR Code) ----------
+function pixPayload(amount, txid) {
+  const config = tonicoApi.config();
+  if (!config.pixKey) return "";
+  const clean = (text, max) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9 ]/g, "").toUpperCase().slice(0, max).trim();
+  const field = (id, value) => id + String(value.length).padStart(2, "0") + value;
+  const account = field("00", "br.gov.bcb.pix") + field("01", config.pixKey);
+  let payload = field("00", "01") + field("26", account) + field("52", "0000") + field("53", "986");
+  if (amount) payload += field("54", amount.toFixed(2));
+  payload += field("58", "BR") + field("59", clean(config.pixName || "TONICO PIPOQUEIRO", 25) || "TONICO") + field("60", clean(config.pixCity || "SAO JOSE CAMPOS", 15) || "BRASIL");
+  payload += field("62", field("05", (String(txid || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25)) || "***"));
+  payload += "6304";
+  let crc = 0xFFFF;
+  for (const byte of new TextEncoder().encode(payload)) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+  }
+  return payload + crc.toString(16).toUpperCase().padStart(4, "0");
+}
+function qrImage(text) {
+  if (typeof window.qrcode !== "function") return null;
+  const qr = window.qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const img = document.createElement("img");
+  img.src = qr.createDataURL(6, 2);
+  img.alt = "QR Code do Pix";
+  img.width = 200;
+  img.height = 200;
+  img.className = "pay-qr";
+  return img;
+}
+
+// ---------- Caixa de pagamento ----------
+function paymentBox(payment, { total = 0, code = "" } = {}) {
   const config = tonicoApi.config();
   const box = document.createElement("div");
   box.className = "pay-box";
-  const title = document.createElement("h3");
-  const info = document.createElement("p");
-  const note = document.createElement("p");
-  note.className = "pay-note";
-  box.append(title, info);
+  const add = (tag, text, className) => {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (className) element.className = className;
+    box.append(element);
+    return element;
+  };
   if (payment === "Pix") {
-    title.textContent = "Pagamento por Pix";
-    info.textContent = "Chave Pix" + (config.pixKeyType ? " (" + config.pixKeyType + ")" : "") + ": ";
-    const key = document.createElement("strong");
-    key.textContent = config.pixKeyLabel || config.pixKey || "enviada pelo Tonico no WhatsApp";
-    info.append(key);
-    if (config.pixKey) {
-      const copy = document.createElement("button");
+    add("h3", total ? "Pague " + money(total) + " no Pix" : "Pagamento por Pix");
+    const payload = pixPayload(total, code);
+    if (total && payload) {
+      add("p", "Copie o código abaixo e cole no app do seu banco, em Pix copia e cola. O valor já vem preenchido.");
+      const field = add("textarea", "", "pay-code");
+      field.value = payload;
+      field.readOnly = true;
+      field.rows = 3;
+      field.setAttribute("aria-label", "Código Pix copia e cola");
+      const copy = add("button", "Copiar código Pix", "pay-copy");
       copy.type = "button";
-      copy.className = "pay-copy";
-      copy.textContent = "Copiar chave Pix";
-      copy.onclick = () => copyText(config.pixKey, copy);
-      box.append(copy);
+      copy.onclick = () => copyText(payload, copy);
+      const qr = qrImage(payload);
+      if (qr) box.append(qr);
+      add("p", "Ou use a chave " + (config.pixKeyType ? "(" + config.pixKeyType + ") " : "") + (config.pixKeyLabel || config.pixKey) + ".", "pay-note");
+    } else {
+      const info = add("p", "Chave Pix" + (config.pixKeyType ? " (" + config.pixKeyType + ")" : "") + ": ");
+      const key = document.createElement("strong");
+      key.textContent = config.pixKeyLabel || config.pixKey || "enviada pelo Tonico no WhatsApp";
+      info.append(key);
+      if (config.pixKey) {
+        const copy = add("button", "Copiar chave Pix", "pay-copy");
+        copy.type = "button";
+        copy.onclick = () => copyText(config.pixKey, copy);
+      }
+      add("p", "Alguns itens estão sem preço no site: pague depois que o Tonico confirmar o valor total no WhatsApp.", "pay-note");
     }
-    note.textContent = "Pague depois que o Tonico confirmar o valor total no WhatsApp" + (config.pixName ? " · Favorecido: " + config.pixName : "") + ".";
   } else {
-    title.textContent = "Cartão de débito";
+    add("h3", "Cartão" + (total ? " · " + money(total) : ""));
     if (config.debitPaymentLink) {
-      info.textContent = "Pagamento online e seguro pelo link do Tonico.";
-      const link = document.createElement("a");
-      link.className = "pay-link";
+      add("p", "Pagamento online e seguro pelo link do Tonico (InfinitePay).");
+      const link = add("a", "Pagar com cartão", "pay-link");
       link.href = config.debitPaymentLink;
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Pagar com cartão de débito";
-      box.append(link);
-      note.textContent = "Use o link depois que o Tonico confirmar o valor total no WhatsApp.";
     } else {
-      info.textContent = "O Tonico envia o link de pagamento no cartão de débito pelo WhatsApp, junto com o valor total.";
+      add("p", "O Tonico envia o link de pagamento do cartão pelo WhatsApp" + (total ? "." : ", junto com o valor total."));
     }
   }
-  box.append(note);
+  if (code) {
+    add("p", "Depois de pagar, mande o comprovante no WhatsApp do Tonico.", "pay-note");
+    const proof = add("a", "Enviar comprovante no WhatsApp", "pay-proof");
+    proof.href = "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent("Olá, Tonico! Segue o comprovante de pagamento do pedido " + code + ".");
+    proof.target = "_blank";
+    proof.rel = "noopener";
+  }
+  return box;
+}
+
+// ---------- Uber ----------
+function uberLink(dropoff) {
+  const pickup = tonicoApi.config().uberPickup || {};
+  const params = new URLSearchParams({ action: "setPickup" });
+  if (typeof pickup.latitude === "number" && typeof pickup.longitude === "number") {
+    params.set("pickup[latitude]", pickup.latitude);
+    params.set("pickup[longitude]", pickup.longitude);
+    params.set("pickup[nickname]", pickup.nickname || "Tonico Pipoqueiro");
+    if (pickup.address) params.set("pickup[formatted_address]", pickup.address);
+  } else {
+    params.set("pickup", "my_location");
+  }
+  if (dropoff) {
+    params.set("dropoff[nickname]", "Minha casa");
+    params.set("dropoff[formatted_address]", dropoff + ", São José dos Campos - SP");
+  }
+  return "https://m.uber.com/ul/?" + params.toString();
+}
+function uberBox(address) {
+  const pickup = tonicoApi.config().uberPickup || {};
+  const box = document.createElement("div");
+  box.className = "uber-box";
+  box.innerHTML = '<h3>🛵 Seu pedido está pronto! Peça a entrega</h3><p>Abra o Uber e escolha <strong>Uber Flash</strong> (envio de itens). A corrida é paga por você direto no app.</p><ol><li><span>Retirada:</span> <strong class="uber-from"></strong> <button type="button" class="uber-copy-from">Copiar</button></li><li><span>Entrega:</span> <strong class="uber-to"></strong> <button type="button" class="uber-copy-to">Copiar</button></li></ol><a class="uber-open" target="_blank" rel="noopener">Abrir o Uber</a><a class="uber-notify" target="_blank" rel="noopener">Avisar o Tonico que pedi o Uber</a>';
+  const from = (pickup.nickname ? pickup.nickname + " — " : "") + (pickup.address || "Av. Cidade Jardim, 681, casa 1 - Jardim Satélite, São José dos Campos - SP");
+  box.querySelector(".uber-from").textContent = from;
+  box.querySelector(".uber-to").textContent = address || "seu endereço";
+  box.querySelector(".uber-copy-from").onclick = event => copyText(pickup.address || from, event.currentTarget);
+  box.querySelector(".uber-copy-to").onclick = event => copyText((address || "") + ", São José dos Campos - SP", event.currentTarget);
+  box.querySelector(".uber-open").href = uberLink(address);
   return box;
 }
 
@@ -153,7 +270,7 @@ if (orderButtons.length) {
   const drawer = document.createElement("dialog");
   drawer.className = "order-drawer";
   drawer.setAttribute("aria-labelledby", "order-drawer-title");
-  drawer.innerHTML = '<div class="order-drawer-head"><h2 id="order-drawer-title">Meu pedido</h2><button type="button" class="order-drawer-close" aria-label="Fechar meu pedido">×</button></div><p class="order-drawer-status" aria-live="polite"></p><ul class="order-drawer-list"></ul><div class="order-drawer-foot"><button type="button" class="order-drawer-checkout">Finalizar pedido</button><a class="order-drawer-more" href="delivery.html#pipocas">Ver cardápio</a><a class="order-drawer-track" href="acompanhar.html" hidden>Acompanhar meus pedidos</a></div>';
+  drawer.innerHTML = '<div class="order-drawer-head"><h2 id="order-drawer-title">Meu pedido</h2><button type="button" class="order-drawer-close" aria-label="Fechar meu pedido">×</button></div><p class="order-drawer-status" aria-live="polite"></p><ul class="order-drawer-list"></ul><div class="order-drawer-foot"><p class="order-drawer-total"></p><p class="order-drawer-note"></p><button type="button" class="order-drawer-checkout">Finalizar pedido</button><a class="order-drawer-more" href="delivery.html#pipocas">Ver cardápio</a><a class="order-drawer-track" href="acompanhar.html" hidden>Acompanhar meus pedidos</a></div>';
   document.body.append(drawer);
   const list = drawer.querySelector(".order-drawer-list");
   const drawerStatus = drawer.querySelector(".order-drawer-status");
@@ -170,6 +287,13 @@ if (orderButtons.length) {
     drawerStatus.textContent = count ? count + (count === 1 ? " item salvo" : " itens salvos") : "Seu pedido está vazio. Escolha pipocas e bebidas no cardápio.";
     checkout.hidden = !count;
     more.textContent = count ? "Adicionar mais itens" : "Ver cardápio";
+    const totals = totalsOf(tonicoCart.items);
+    const totalLine = drawer.querySelector(".order-drawer-total");
+    totalLine.hidden = !count;
+    totalLine.textContent = totals.complete ? "Total dos produtos: " + money(totals.total) : totals.total ? "Subtotal: " + money(totals.total) + " + itens a confirmar" : "Valores confirmados pelo Tonico no WhatsApp";
+    const noteLine = drawer.querySelector(".order-drawer-note");
+    noteLine.hidden = !count;
+    noteLine.textContent = "🛵 Entrega por conta do cliente, pelo Uber, quando o pedido estiver pronto.";
     drawer.querySelector(".order-drawer-track").hidden = !tonicoStore.get("tonico-my-orders", []).length;
     list.replaceChildren();
     for (const line of tonicoCart.items) {
@@ -178,6 +302,13 @@ if (orderButtons.length) {
       const title = document.createElement("strong");
       title.textContent = line.name;
       label.append(title);
+      const unit = priceOf(line.name);
+      if (unit) {
+        const price = document.createElement("small");
+        price.className = "order-drawer-price";
+        price.textContent = money(unit * line.quantity);
+        label.append(price);
+      }
       if (line.note) {
         const note = document.createElement("small");
         note.textContent = line.note;
@@ -284,6 +415,13 @@ if (market) {
   const status = receipt.querySelector("[aria-live]");
   const cartLink = market.querySelector(".market-top a");
   const productDialog = market.querySelector(".product-dialog");
+  const totalBox = document.createElement("p");
+  totalBox.className = "cart-total";
+  checkoutButton.before(totalBox);
+  const deliveryInfo = document.createElement("p");
+  deliveryInfo.className = "cart-delivery-note";
+  deliveryInfo.textContent = "🛵 " + deliveryNote;
+  checkoutButton.after(deliveryInfo);
   const dialog = document.querySelector("#checkout-dialog");
   const form = dialog.querySelector("#checkout-form");
   const done = dialog.querySelector(".checkout-done");
@@ -307,6 +445,13 @@ if (market) {
       const row = document.createElement("li");
       const label = document.createElement("span");
       label.textContent = line.name + (line.note ? " · " + line.note : "");
+      const unit = priceOf(line.name);
+      if (unit) {
+        const price = document.createElement("small");
+        price.className = "line-price";
+        price.textContent = " " + money(unit * line.quantity);
+        label.append(price);
+      }
       const counter = document.createElement("span");
       counter.className = "market-counter";
       for (const change of [-1, 1]) {
@@ -326,18 +471,28 @@ if (market) {
       row.append(label, counter);
       list.append(row);
     }
+    const totals = totalsOf(cart);
+    totalBox.hidden = !count;
+    totalBox.textContent = totals.complete ? "Total dos produtos: " + money(totals.total) : totals.total ? "Subtotal: " + money(totals.total) + " + itens a confirmar" : "Valores confirmados pelo Tonico";
   }
 
   for (const button of market.querySelectorAll(".market-item")) {
     const name = button.querySelector("strong").textContent;
     const description = button.querySelector("span > span").textContent;
     const photo = button.querySelector("img").getAttribute("src");
+    const unitPrice = priceOf(name);
+    if (unitPrice && !button.querySelector(".item-price")) {
+      const tag = document.createElement("b");
+      tag.className = "item-price";
+      tag.textContent = money(unitPrice);
+      button.querySelector("strong").after(tag);
+    }
     button.closest("li").hidden = !normalize(search).split(/\s+/).every(word => normalize(name + " " + description + " " + button.closest("section").querySelector("h2").textContent).includes(word));
     button.onclick = () => {
       productDialog.innerHTML = '<button class="product-close" type="button" aria-label="Fechar detalhes">×</button><img width="180" height="180" alt=""><h2 id="product-title"></h2><p></p><label>Observações<textarea maxlength="160"></textarea></label><div class="product-dialog-actions"><button type="button" aria-label="Diminuir quantidade">−</button><output aria-label="Quantidade">1</output><button type="button" aria-label="Aumentar quantidade">+</button><button class="product-add" type="button">Adicionar ao carrinho</button></div>';
       productDialog.querySelector("img").src = photo;
       productDialog.querySelector("h2").textContent = name;
-      productDialog.querySelector("p").textContent = description + " Valor a confirmar com o Tonico.";
+      productDialog.querySelector("p").textContent = description + (unitPrice ? " " + money(unitPrice) + " cada." : " Valor a confirmar com o Tonico.");
       productDialog.querySelector(".product-close").onclick = () => productDialog.close();
       const quantity = productDialog.querySelector("output");
       const [minus, plus, add] = productDialog.querySelectorAll(".product-dialog-actions button");
@@ -393,9 +548,11 @@ if (market) {
     summary.replaceChildren();
     for (const line of cart) {
       const row = document.createElement("li");
-      row.textContent = line.quantity + " × " + line.name + (line.note ? " (" + line.note + ")" : "");
+      row.textContent = lineText(line);
       summary.append(row);
     }
+    const totals = totalsOf(cart);
+    form.querySelector(".checkout-total").textContent = totals.complete ? "Total dos produtos: " + money(totals.total) : totals.total ? "Subtotal: " + money(totals.total) + " (alguns itens com valor a confirmar)" : "O Tonico confirma os valores no WhatsApp.";
   }
   function openCheckout() {
     if (!cart.length) return;
@@ -418,18 +575,21 @@ if (market) {
   dialog.querySelector(".checkout-close").onclick = () => dialog.close();
 
   function whatsappMessage(order, items, code, trackUrl) {
+    const totals = totalsOf(items);
     const lines = ["🍿 *Novo pedido " + code + "* — Delivery Tonico Pipoqueiro", "", "*Itens:*"];
-    for (const line of items) lines.push("• " + line.quantity + " × " + line.name + (line.note ? " (" + line.note + ")" : ""));
+    for (const line of items) lines.push("• " + lineText(line));
+    lines.push("", totals.complete ? "*Total dos produtos: " + money(totals.total) + "*" : totals.total ? "*Subtotal:* " + money(totals.total) + " + itens com valor a confirmar" : "*Valor:* a confirmar");
     lines.push("", "*Nome:* " + order.name, "*WhatsApp:* " + formatPhone(order.phone), "*Receber:* " + order.mode);
     if (order.mode === "Entrega") {
       lines.push("*Endereço:* " + order.address + " — " + order.district + " — São José dos Campos/SP");
       if (order.complement) lines.push("*Complemento/referência:* " + order.complement);
     }
-    lines.push("*Pagamento:* " + order.payment);
+    lines.push("*Pagamento:* " + order.payment + (totals.complete ? " — vou pagar " + money(totals.total) + " e enviar o comprovante aqui" : ""));
+    if (order.mode === "Entrega") lines.push("*Entrega:* por minha conta, pelo Uber, quando o pedido estiver pronto");
     if (order.notes) lines.push("*Observações:* " + order.notes);
     if (trackUrl) lines.push("", "Acompanhar pedido: " + trackUrl);
-    lines.push("", "Aguardo a confirmação do valor total. Obrigado!");
-    return "https://wa.me/" + (tonicoApi.config().whatsapp || "5512997546986") + "?text=" + encodeURIComponent(lines.join("\n"));
+    lines.push("", totals.complete ? "Obrigado!" : "Aguardo a confirmação do valor total. Obrigado!");
+    return "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent(lines.join("\n"));
   }
 
   form.onsubmit = async event => {
@@ -459,7 +619,8 @@ if (market) {
     sending = true;
     submit.disabled = true;
     submit.textContent = "Registrando pedido…";
-    const items = cart.map(line => ({ name: line.name, note: line.note, quantity: line.quantity }));
+    const items = cart.map(line => ({ name: line.name, note: line.note, quantity: line.quantity, price: priceOf(line.name) }));
+    const totals = totalsOf(items);
     let code;
     let token;
     try {
@@ -503,7 +664,10 @@ if (market) {
     done.hidden = false;
     done.querySelector(".checkout-code").textContent = code;
     done.querySelector(".checkout-whatsapp").href = whatsappLink;
-    done.querySelector(".checkout-pay").replaceChildren(paymentBox(order.payment));
+    done.querySelector(".checkout-pay").replaceChildren(paymentBox(order.payment, { total: totals.complete ? totals.total : 0, code }));
+    done.querySelector(".checkout-done-total").textContent = totals.complete ? "Total dos produtos: " + money(totals.total) : "Valor total: o Tonico confirma no WhatsApp";
+    done.querySelector(".checkout-steps-delivery").hidden = order.mode !== "Entrega";
+    done.querySelector(".checkout-steps-pickup").hidden = order.mode === "Entrega";
     const track = done.querySelector(".checkout-track");
     track.hidden = !token;
     if (token) track.href = trackUrl;
@@ -625,7 +789,6 @@ if (trackPage) {
   const listView = trackPage.querySelector(".track-list");
   const message = trackPage.querySelector(".track-message");
   const token = new URLSearchParams(location.search).get("pedido");
-  const steps = ["recebido", "aceito", "preparando", "a_caminho", "entregue"];
   let timer;
   async function load() {
     try {
@@ -645,6 +808,7 @@ if (trackPage) {
       const stepList = view.querySelector(".track-steps");
       stepList.replaceChildren();
       stepList.hidden = order.status === "cancelado";
+      const steps = stepsFor(order.mode);
       const reached = steps.indexOf(order.status);
       steps.forEach((step, index) => {
         const item = document.createElement("li");
@@ -661,10 +825,32 @@ if (trackPage) {
       items.replaceChildren();
       for (const line of order.items) {
         const row = document.createElement("li");
-        row.textContent = line.quantity + " × " + line.name + (line.note ? " (" + line.note + ")" : "");
+        row.textContent = lineText(line);
         items.append(row);
       }
-      view.querySelector(".track-pay").replaceChildren(paymentBox(order.payment));
+      const totals = totalsOf(order.items);
+      view.querySelector(".track-total").textContent = totals.complete ? "Total dos produtos: " + money(totals.total) : "Valor total confirmado pelo Tonico no WhatsApp.";
+      const pay = view.querySelector(".track-pay");
+      if (order.status === "recebido") pay.replaceChildren(paymentBox(order.payment, { total: totals.complete ? totals.total : 0, code: order.code }));
+      else if (order.status !== "cancelado") {
+        const paid = document.createElement("p");
+        paid.className = "track-paid";
+        paid.textContent = "✓ Pagamento confirmado (" + order.payment + ")";
+        pay.replaceChildren(paid);
+      } else pay.replaceChildren();
+      const uber = view.querySelector(".track-uber");
+      if (order.status === "pronto" && order.mode === "Entrega") {
+        if (!uber.firstChild) {
+          const box = uberBox(order.address);
+          box.querySelector(".uber-notify").href = "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent("Olá, Tonico! Já pedi o Uber para o pedido " + order.code + ". Motorista/placa: ");
+          uber.replaceChildren(box);
+        }
+        uber.hidden = false;
+      } else {
+        uber.hidden = true;
+        uber.replaceChildren();
+      }
+      view.querySelector(".track-delivery-note").hidden = order.mode !== "Entrega" || ["pronto", "a_caminho", "entregue", "cancelado"].includes(order.status);
       view.querySelector(".track-updated").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + " · a página se atualiza sozinha.";
       clearTimeout(timer);
       if (!["entregue", "cancelado"].includes(order.status)) timer = setTimeout(load, 20000);
@@ -710,12 +896,29 @@ if (panel) {
   let scope = "ativos";
   let known = null;
   let timer;
-  const next = {
-    recebido: ["aceito", "Aceitar pedido"],
+  const nextStep = order => ({
+    recebido: ["aceito", "✓ Confirmar pagamento"],
     aceito: ["preparando", "Começar a preparar"],
-    preparando: ["a_caminho", "Saiu para entrega"],
+    preparando: ["pronto", "Pronto — avisar cliente"],
+    pronto: order.mode === "Entrega" ? ["a_caminho", "Uber retirou o pedido"] : ["entregue", "Cliente retirou"],
     a_caminho: ["entregue", "Marcar como entregue"],
-  };
+  })[order.status];
+  function customerMessage(order, status) {
+    const first = order.customer_name.split(" ")[0];
+    const link = new URL("acompanhar.html?pedido=" + order.token, location.href).href;
+    const texts = {
+      recebido: "Olá, " + first + "! Recebemos seu pedido " + order.code + " 🍿 Assim que o pagamento for confirmado, começamos a preparar. Acompanhe aqui: " + link,
+      aceito: "Olá, " + first + "! Pagamento do pedido " + order.code + " confirmado ✅ Já vamos preparar. Acompanhe aqui: " + link,
+      preparando: "Olá, " + first + "! Seu pedido " + order.code + " está sendo preparado 🍿 Acompanhe aqui: " + link,
+      pronto: order.mode === "Entrega"
+        ? "Olá, " + first + "! Seu pedido " + order.code + " está PRONTO 🍿\n\nAgora é só pedir a entrega pelo Uber (Uber Flash). A corrida é paga por você no app. Abra o link, ele mostra os endereços e o botão do Uber:\n" + link + "\n\nDepois de pedir, me mande o nome do motorista ou a placa 😉"
+        : "Olá, " + first + "! Seu pedido " + order.code + " está PRONTO para retirar 🍿 Av. Cidade Jardim, 681, casa 1 — Jardim Satélite. Acompanhe: " + link,
+      a_caminho: "Olá, " + first + "! Seu pedido " + order.code + " já saiu com o Uber 🛵 Acompanhe: " + link,
+      entregue: "Olá, " + first + "! Obrigado pelo pedido " + order.code + "! Bom apetite 🍿 Se puder, deixe sua avaliação no Google 💛",
+      cancelado: "Olá, " + first + "! Sobre o pedido " + order.code + ": ",
+    };
+    return "https://wa.me/55" + order.phone.replace(/^55(?=\d{10,11}$)/, "") + "?text=" + encodeURIComponent(texts[status] || texts.recebido);
+  }
   function beep() {
     try {
       const audio = new AudioContext();
@@ -763,13 +966,17 @@ if (panel) {
     const items = document.createElement("ul");
     for (const item of order.items) {
       const li = document.createElement("li");
-      li.textContent = item.quantity + " × " + item.name + (item.note ? " (" + item.note + ")" : "");
+      li.textContent = lineText(item);
       items.append(li);
     }
+    const totals = totalsOf(order.items);
+    const total = document.createElement("p");
+    total.className = "admin-total";
+    total.textContent = totals.complete ? "Total: " + money(totals.total) : totals.total ? "Subtotal: " + money(totals.total) + " + itens sem preço" : "Valor: a combinar";
     const info = document.createElement("div");
     info.className = "admin-info";
     const phone = formatPhone(order.phone);
-    info.append(line("WhatsApp", phone, "https://wa.me/55" + order.phone.replace(/^55(?=\d{10,11}$)/, "") + "?text=" + encodeURIComponent("Olá, " + order.customer_name.split(" ")[0] + "! Aqui é o Tonico Pipoqueiro, sobre o seu pedido " + order.code + ".")));
+    info.append(line("WhatsApp", phone, "https://wa.me/55" + order.phone.replace(/^55(?=\d{10,11}$)/, "")));
     info.append(line("Receber", order.mode));
     if (order.mode === "Entrega") {
       const full = order.address + " — " + order.district + ", São José dos Campos - SP";
@@ -778,7 +985,7 @@ if (panel) {
       const copy = document.createElement("button");
       copy.type = "button";
       copy.className = "admin-copy";
-      copy.textContent = "Copiar endereço (Uber Moto)";
+      copy.textContent = "Copiar endereço do cliente";
       copy.onclick = () => copyText(full + (order.complement ? " (" + order.complement + ")" : ""), copy);
       info.append(copy);
     }
@@ -786,15 +993,28 @@ if (panel) {
     if (order.notes) info.append(line("Observações", order.notes));
     const actions = document.createElement("div");
     actions.className = "admin-actions";
-    const step = next[order.status];
+    const step = nextStep(order);
     if (step) {
-      const go = document.createElement("button");
-      go.type = "button";
+      const go = document.createElement(step[0] === "pronto" ? "a" : "button");
       go.className = "admin-next";
-      go.textContent = order.mode === "Retirada na loja" && step[0] === "a_caminho" ? "Pronto para retirar" : step[1];
-      go.onclick = () => setStatus(order.id, step[0], go);
+      go.textContent = step[1];
+      if (step[0] === "pronto") {
+        go.href = customerMessage(order, "pronto");
+        go.target = "_blank";
+        go.rel = "noopener";
+        go.onclick = () => { setStatus(order.id, "pronto", go); };
+      } else {
+        go.type = "button";
+        go.onclick = () => setStatus(order.id, step[0], go);
+      }
       actions.append(go);
     }
+    const notify = document.createElement("a");
+    notify.className = "admin-notify";
+    notify.href = customerMessage(order, order.status);
+    notify.target = "_blank";
+    notify.rel = "noopener";
+    notify.textContent = "Avisar cliente: " + tonicoStatusFor(order.status, order.mode);
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Mudar status do pedido " + order.code);
     for (const [value] of Object.entries(tonicoStatus)) {
@@ -803,7 +1023,8 @@ if (panel) {
     }
     select.onchange = () => setStatus(order.id, select.value, select);
     actions.append(select);
-    article.append(head, items, info, actions);
+    actions.append(notify);
+    article.append(head, items, total, info, actions);
     return article;
   }
   async function setStatus(id, status, control) {
