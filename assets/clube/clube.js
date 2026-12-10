@@ -2,8 +2,6 @@
 (function () {
   "use strict";
   var reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var conn = navigator.connection || {};
-  var slowNet = conn.saveData || /(^|-)2g$/.test(conn.effectiveType || "");
 
   // ---------- Menu móvel ----------
   var toggle = document.querySelector(".cl-menu-toggle");
@@ -19,28 +17,12 @@
     });
   }
 
-  // ---------- Carrossel ----------
+  // ---------- Carrossel (dois banners, troca só manual) ----------
   var hero = document.querySelector(".cl-hero");
   if (hero) {
     var slides = Array.prototype.slice.call(hero.querySelectorAll(".cl-slide"));
     var dots = Array.prototype.slice.call(hero.querySelectorAll(".cl-dots button"));
-    var video = hero.querySelector("video");
-    var videoBtn = hero.querySelector(".cl-video-toggle");
     var current = 0;
-    var userPaused = false;
-
-    function setVideoLabel() {
-      if (!videoBtn || !video) return;
-      var playing = !video.paused;
-      videoBtn.textContent = playing ? "Pausar vídeo" : "Reproduzir vídeo";
-      videoBtn.setAttribute("aria-pressed", String(!playing));
-    }
-    function playVideo() {
-      if (!video || userPaused || current !== 0) return;
-      if (video.getAttribute("preload") === "none") video.setAttribute("preload", "auto");
-      var p = video.play();
-      if (p && p.catch) p.catch(function () { setVideoLabel(); });
-    }
     function show(index) {
       current = (index + slides.length) % slides.length;
       slides.forEach(function (slide, i) {
@@ -48,9 +30,9 @@
         slide.classList.toggle("is-active", active);
         slide.setAttribute("aria-hidden", String(!active));
         slide.querySelectorAll("a, button").forEach(function (el) { el.tabIndex = active ? 0 : -1; });
+        if (active) { var img = slide.querySelector("img[loading='lazy']"); if (img) img.loading = "eager"; }
       });
       dots.forEach(function (dot, i) { dot.setAttribute("aria-current", i === current ? "true" : "false"); });
-      if (video) { if (current === 0) playVideo(); else video.pause(); }
     }
     hero.querySelector(".cl-arrow-prev").addEventListener("click", function () { show(current - 1); });
     hero.querySelector(".cl-arrow-next").addEventListener("click", function () { show(current + 1); });
@@ -68,19 +50,11 @@
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(current + (dx < 0 ? 1 : -1));
       startX = null;
     });
-    if (video) {
-      video.addEventListener("play", setVideoLabel);
-      video.addEventListener("pause", setVideoLabel);
-      if (videoBtn) videoBtn.addEventListener("click", function () {
-        if (video.paused) { userPaused = false; playVideo(); } else { userPaused = true; video.pause(); }
-      });
-      // movimento reduzido ou conexão lenta: fica a imagem alternativa até o visitante pedir o vídeo
-      if (reduceMotion || slowNet) { userPaused = true; setVideoLabel(); }
-      else playVideo();
-      document.addEventListener("visibilitychange", function () {
-        if (document.hidden) video.pause(); else playVideo();
-      });
-    }
+    // o segundo banner começa a carregar logo depois que a página abre
+    window.addEventListener("load", function () {
+      var img = slides[1] && slides[1].querySelector("img[loading='lazy']");
+      if (img) setTimeout(function () { img.loading = "eager"; }, 600);
+    });
     show(0);
   }
 
