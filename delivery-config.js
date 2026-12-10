@@ -4,6 +4,9 @@ window.tonicoDeliveryConfig = {
   url: "https://dfaihuyhdpfvfnjuvcds.supabase.co",
   publicKey: "sb_publishable_NbAf8LukGSu_2-cL0L1jeA_q12N5Qpe",
 
+  // Endereço oficial do site (usado nos links que o site envia, como o de acompanhar o pedido)
+  siteUrl: "https://clubepipoca.com.br/",
+
   // WhatsApp que recebe os pedidos (55 + DDD + número)
   whatsapp: "5512997546986",
 

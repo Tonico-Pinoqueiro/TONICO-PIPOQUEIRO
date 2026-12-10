@@ -24,7 +24,7 @@
   status.textContent = "";
   enter.addEventListener("click", async () => {
     enter.disabled = true;
-    const redirectTo = new URL("delivery.html", location.href);
+    const redirectTo = new URL("/delivery/", location.href);
     for (const [key, value] of new URLSearchParams(location.search)) {
       if (key === "q") redirectTo.searchParams.set(key, value);
     }
