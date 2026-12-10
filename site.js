@@ -72,6 +72,12 @@ const tonicoStore = {
   },
 };
 const tonicoWhatsapp = () => tonicoApi.config().whatsapp || "5512997546986";
+// Links que o site envia (ex.: acompanhamento do pedido no WhatsApp) sempre com o domínio oficial.
+// Só em testes no próprio computador (localhost) o link usa o endereço local.
+const tonicoSiteUrl = path => {
+  const local = location.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  return new URL(path, local ? location.href : (tonicoApi.config().siteUrl || "https://clubepipoca.com.br/")).href;
+};
 
 // ---------- Preços ----------
 const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -271,7 +277,7 @@ if (orderButtons.length) {
   const drawer = document.createElement("dialog");
   drawer.className = "order-drawer";
   drawer.setAttribute("aria-labelledby", "order-drawer-title");
-  drawer.innerHTML = '<div class="order-drawer-head"><h2 id="order-drawer-title">Meu pedido</h2><button type="button" class="order-drawer-close" aria-label="Fechar meu pedido">×</button></div><p class="order-drawer-status" aria-live="polite"></p><ul class="order-drawer-list"></ul><div class="order-drawer-foot"><p class="order-drawer-total"></p><p class="order-drawer-note"></p><button type="button" class="order-drawer-checkout">Finalizar pedido</button><a class="order-drawer-more" href="delivery.html#pipocas">Ver cardápio</a><a class="order-drawer-track" href="acompanhar.html" hidden>Acompanhar meus pedidos</a></div>';
+  drawer.innerHTML = '<div class="order-drawer-head"><h2 id="order-drawer-title">Meu pedido</h2><button type="button" class="order-drawer-close" aria-label="Fechar meu pedido">×</button></div><p class="order-drawer-status" aria-live="polite"></p><ul class="order-drawer-list"></ul><div class="order-drawer-foot"><p class="order-drawer-total"></p><p class="order-drawer-note"></p><button type="button" class="order-drawer-checkout">Finalizar pedido</button><a class="order-drawer-more" href="/delivery/#pipocas">Ver cardápio</a><a class="order-drawer-track" href="/acompanhar/" hidden>Acompanhar meus pedidos</a></div>';
   document.body.append(drawer);
   const list = drawer.querySelector(".order-drawer-list");
   const drawerStatus = drawer.querySelector(".order-drawer-status");
@@ -347,7 +353,7 @@ if (orderButtons.length) {
   checkout.onclick = () => {
     drawer.close();
     if (window.tonicoShowCheckout) window.tonicoShowCheckout();
-    else location.href = "delivery.html?finalizar=1";
+    else location.href = "/delivery/?finalizar=1";
   };
   more.onclick = event => {
     if (document.querySelector(".delivery-market")) {
@@ -375,7 +381,7 @@ if (carousel) {
     panel.querySelector("h2").textContent = title;
     panel.querySelector("p:nth-of-type(2)").textContent = copy;
     panel.querySelector("a").href = whatsapp + "?text=" + encodeURIComponent("Olá, Tonico! Gostaria de um orçamento para " + event + ".");
-    panel.querySelector("img").src = "assets/evento-" + image + "-tonico.webp";
+    panel.querySelector("img").src = "/assets/evento-" + image + "-tonico.webp";
     carousel.insertBefore(panel, carousel.querySelector(".banner-prev"));
     slides.push(panel);
   }
@@ -527,7 +533,7 @@ if (market) {
     const note = document.createElement("p");
     note.textContent = (market.querySelector(".market-section:not([hidden])") ? "Resultados para “" : "Nenhum item encontrado para “") + search + "”. ";
     const clear = document.createElement("a");
-    clear.href = "delivery.html";
+    clear.href = "/delivery/";
     clear.textContent = "Ver todo o cardápio";
     note.append(clear);
     market.querySelector(".market-categories").after(note);
@@ -656,7 +662,7 @@ if (market) {
     } else {
       try { localStorage.removeItem(customerKey); } catch {}
     }
-    const trackUrl = token ? new URL("acompanhar.html?pedido=" + token, location.href).href : "";
+    const trackUrl = token ? tonicoSiteUrl("/acompanhar/?pedido=" + token) : "";
     if (token) {
       const mine = tonicoStore.get("tonico-my-orders", []).filter(saved => saved.token !== token);
       mine.unshift({ code, token, created_at: new Date().toISOString() });
@@ -721,13 +727,13 @@ if (reviewTrack) {
 
 const primaryNav = document.querySelector(".shop-nav");
 const currentNavPage = primaryNav?.querySelector('[aria-current="page"]');
-if (currentNavPage?.getAttribute("href") === "index.html") {
+if (currentNavPage?.getAttribute("href") === "/") {
   const navLinks = [...primaryNav.querySelectorAll("a")];
 
   const updateCurrentNav = () => {
     const hash = window.location.hash;
     const currentSection = hash && navLinks.find(
-      (link) => link.getAttribute("href") === `index.html${hash}`,
+      (link) => link.getAttribute("href") === `/${hash}`,
     );
     navLinks.forEach((link) => link.removeAttribute("aria-current"));
     (currentSection || currentNavPage).setAttribute(
@@ -765,7 +771,7 @@ if (phoneVideo && matchMedia("(prefers-reduced-motion: reduce)").matches) {
 }
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker.register("app-worker.js").catch(() => {});
+  navigator.serviceWorker.register("/app-worker.js", { scope: "/" }).catch(() => {});
 }
 
 const installButton = document.querySelector(".app-install");
@@ -881,7 +887,7 @@ if (trackPage) {
     for (const saved of mine) {
       const row = document.createElement("li");
       const link = document.createElement("a");
-      link.href = "acompanhar.html?pedido=" + encodeURIComponent(saved.token);
+      link.href = "/acompanhar/?pedido=" + encodeURIComponent(saved.token);
       link.textContent = "Pedido " + saved.code + " · " + new Date(saved.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + " →";
       row.append(link);
       ul.append(row);
@@ -914,7 +920,7 @@ if (panel) {
   })[order.status];
   function customerMessage(order, status) {
     const first = order.customer_name.split(" ")[0];
-    const link = new URL("acompanhar.html?pedido=" + order.token, location.href).href;
+    const link = tonicoSiteUrl("/acompanhar/?pedido=" + order.token);
     const texts = {
       recebido: "Olá, " + first + "! Recebemos seu pedido " + order.code + " 🍿 Assim que o pagamento for confirmado, começamos a preparar. Acompanhe aqui: " + link,
       aceito: "Olá, " + first + "! Pagamento do pedido " + order.code + " confirmado ✅ Já vamos preparar. Acompanhe aqui: " + link,
