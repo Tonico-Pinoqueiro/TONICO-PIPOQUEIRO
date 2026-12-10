@@ -5,7 +5,8 @@ const whatsapp = "https://wa.me/5512997546986";
 const tonicoCart = (() => {
   const key = "tonico-delivery-cart";
   const listeners = new Set();
-  const valid = line => line && typeof line.name === "string" && typeof line.note === "string" && Number.isInteger(line.quantity) && line.quantity > 0;
+  const blocked = name => { const c = window.tonicoDeliveryConfig || {}; return [...(c.emBreve || []), ...(c.removidos || [])].includes(name); };
+  const valid = line => line && typeof line.name === "string" && typeof line.note === "string" && Number.isInteger(line.quantity) && line.quantity > 0 && !blocked(line.name);
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? sessionStorage.getItem(key));
@@ -481,6 +482,14 @@ if (market) {
     const description = button.querySelector("span > span").textContent;
     const photo = button.querySelector("img").getAttribute("src");
     const unitPrice = priceOf(name);
+    const emBreve = button.classList.contains("market-soon") || (tonicoApi.config().emBreve || []).includes(name);
+    if (emBreve) {
+      button.disabled = true;
+      button.setAttribute("aria-disabled", "true");
+      button.onclick = null;
+      button.closest("li").hidden = !normalize(search).split(/\s+/).every(word => normalize(name + " " + description + " " + button.closest("section").querySelector("h2").textContent).includes(word));
+      continue;
+    }
     if (unitPrice && !button.querySelector(".item-price")) {
       const tag = document.createElement("b");
       tag.className = "item-price";

@@ -24,7 +24,6 @@ window.tonicoDeliveryConfig = {
     "Coca-Cola Original · 200 ml": 4.00,
     "Coca-Cola Sem Açúcar · 200 ml": 4.00,
     "Coca-Cola Original · lata": 7.00,
-    "Fanta Laranja · lata": 7.00,
     "Guaraná Antarctica · lata": 7.00,
     "Coca-Cola Original · 600 ml": 9.00,
     "Coca-Cola Sem Açúcar · 600 ml": 9.00,
@@ -32,6 +31,20 @@ window.tonicoDeliveryConfig = {
     "Guaraná Antarctica Zero": 8.00,
     "Coca-Cola Sem Açúcar · 2 L": 16.00,
   },
+
+  // ---------------- ITENS EM BREVE ----------------
+  // Itens que aparecem no cardápio como "Em breve" e NÃO podem ir para o carrinho.
+  // Para liberar um item, apague o nome dele desta lista.
+  emBreve: [
+    "Queijo em cubinhos · 200 g",
+    "Queijo em cubinhos · 500 g",
+    "Queijo em cubinhos · 1 kg",
+  ],
+
+  // Itens retirados do cardápio (se estiverem num carrinho antigo, saem automaticamente).
+  removidos: [
+    "Fanta Laranja · lata",
+  ],
 
   // ---------------- PIX ----------------
   pixKey: "16552261000154",          // CNPJ só com números (é assim que o Pix lê a chave)
