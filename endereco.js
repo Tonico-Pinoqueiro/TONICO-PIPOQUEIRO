@@ -1,34 +1,32 @@
-// Tonico Pipoqueiro — mantém só https://clubepipoca.com.br na barra de endereços.
+// Tonico Pipoqueiro — endereço limpo na barra do navegador.
 //
-// Cada página continua tendo seu endereço próprio (/clube-da-pipoca, /delivery, /equipamentos...),
-// que o Google indexa e que os links antigos e compartilhados alcançam. Depois que a página
-// abre, este arquivo troca o que aparece na barra pelo domínio principal, sem recarregar.
-// O endereço real fica guardado no histórico: recarregar ou voltar abre a mesma seção.
+// Cada página aparece com o endereço curto dela, sem .html, sem # e sem parâmetros:
+//   clubepipoca.com.br              (início)
+//   clubepipoca.com.br/clube        (Clube da Pipoca)
+//   clubepipoca.com.br/delivery     (Delivery)
+//   clubepipoca.com.br/equipamentos (Equipamentos)
+// Assim, quem compartilha pelo celular envia a página certa, com a imagem e o texto dela.
 //
-// Para desligar (e voltar a mostrar /clube-da-pipoca, /delivery etc.), troque ATIVO para false.
+// Para desligar, troque ATIVO para false.
 (function () {
   "use strict";
   var ATIVO = true;
   if (!ATIVO || !window.history || !history.replaceState) return;
 
-  // Endereços técnicos que precisam continuar visíveis (painel e link de acompanhamento do pedido).
-  var TECNICOS = /^\/(painel|acompanhar)$/;
   // /delivery, /delivery.html e /index.html são tratados como o mesmo endereço
   function normal(p) { p = p.replace(/\.html$/, ""); return (p === "/index" || p === "") ? "/" : p; }
   var caminho = normal(location.pathname);
-  if (TECNICOS.test(caminho)) return;
-
+  // Endereços técnicos mantêm os parâmetros (ex.: código do pedido em /acompanhar?pedido=...)
+  var tecnico = /^\/(painel|acompanhar)$/.test(caminho);
   var hashInicial = location.hash;
-  function mascarar() {
-    var estado = history.state && typeof history.state === "object" ? history.state : {};
-    var novo = {};
-    for (var k in estado) novo[k] = estado[k];
-    novo.tonicoReal = caminho + location.search; // o # não é guardado: a rolagem é feita aqui
-    history.replaceState(novo, "", "/");
+
+  function limpar() {
+    var novo = caminho + (tecnico ? location.search : "");
+    if (location.pathname + location.search + location.hash !== novo) history.replaceState(history.state, "", novo);
   }
   // Este arquivo é o último script da página: quando ele roda, o delivery, o carrinho, a busca (?q=)
-  // e o Clube já leram o endereço. Então a barra já pode mostrar só o domínio.
-  mascarar();
+  // e o Clube já leram o endereço. Então ele já pode ser limpo.
+  limpar();
 
   // Se o endereço tinha #seção, rola até ela (de novo quando as imagens terminarem de carregar,
   // caso a pessoa ainda não tenha rolado a página).
@@ -45,21 +43,7 @@
     }
   }
 
-  // Antes de sair para outra página, devolve à entrada do histórico o endereço real desta página.
-  // Assim o navegador nunca confunde "/" (o que a barra mostra) com a página inicial,
-  // e o botão voltar retorna exatamente a esta seção.
-  function desmascarar() {
-    if (location.pathname === "/" && caminho !== "/") history.replaceState(history.state, "", caminho + (history.state && history.state.tonicoReal ? history.state.tonicoReal.replace(/^[^?]*/, "") : ""));
-    else if (caminho === "/" && location.hash) history.replaceState(history.state, "", "/");
-  }
-  document.addEventListener("submit", function (e) {
-    var f = e.target;
-    if (!e.defaultPrevented && f && f.action && new URL(f.action, location.href).origin === location.origin) desmascarar();
-  });
-  // Voltando pelo histórico com a página guardada na memória do navegador: esconde o endereço de novo.
-  window.addEventListener("pageshow", function (e) { if (e.persisted) mascarar(); });
-
-  // Links para outra parte da MESMA página (#planos, #beneficios, perguntas frequentes):
+  // Links para outra parte da MESMA página (#planos, #beneficios, perguntas frequentes, #eventos):
   // rola até a seção sem colocar o # na barra de endereços.
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -67,13 +51,7 @@
     if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
     var url;
     try { url = new URL(a.getAttribute("href"), location.origin + caminho); } catch (err) { return; }
-    if (url.origin !== location.origin) return;
-    if (!url.hash) {
-      if (normal(url.pathname) !== caminho || url.search !== location.search) desmascarar();
-      return;
-    }
-    var destino = normal(url.pathname);
-    if (destino !== caminho) { desmascarar(); return; } // outra página: navegação normal
+    if (url.origin !== location.origin || !url.hash || normal(url.pathname) !== caminho) return;
     var alvo = document.getElementById(decodeURIComponent(url.hash.slice(1)));
     if (!alvo) return;
     e.preventDefault();

@@ -2,9 +2,9 @@
 <script>
 // Endereços no formato de pasta (/clube/, /delivery/...) ou antigos levam à página certa.
 (function () {
-  var mapa = { "clube": "/clube-da-pipoca", "clube-da-pipoca": "/clube-da-pipoca", "delivery": "/delivery", "equipamentos": "/equipamentos",
+  var mapa = { "clube": "/clube", "clube-da-pipoca": "/clube", "delivery": "/delivery", "equipamentos": "/equipamentos",
     "privacidade": "/privacidade", "minha-conta": "/minha-conta", "acompanhar": "/acompanhar", "painel": "/painel", "eventos": "/#eventos",
-    "cadastro": "/minha-conta", "login": "/minha-conta", "atendimento": "/clube-da-pipoca#ajuda", "regulamento": "/clube-da-pipoca#ajuda", "inicio": "/", "index": "/" };
+    "cadastro": "/minha-conta", "login": "/minha-conta", "atendimento": "/clube#ajuda", "regulamento": "/clube#ajuda", "inicio": "/", "index": "/" };
   var nome = location.pathname.replace(/^\/+|\/+$/g, "").replace(/\/index\.html$|\.html$/, "").toLowerCase();
   var destino = mapa[nome];
   if (destino) {
