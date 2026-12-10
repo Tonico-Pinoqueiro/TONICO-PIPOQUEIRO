@@ -1,19 +1,21 @@
 // Tonico Pipoqueiro — mantém só https://clubepipoca.com.br na barra de endereços.
 //
-// Cada página continua tendo seu endereço próprio (/clube/, /delivery/, /equipamentos/...),
+// Cada página continua tendo seu endereço próprio (/clube-da-pipoca, /delivery, /equipamentos...),
 // que o Google indexa e que os links antigos e compartilhados alcançam. Depois que a página
 // abre, este arquivo troca o que aparece na barra pelo domínio principal, sem recarregar.
 // O endereço real fica guardado no histórico: recarregar ou voltar abre a mesma seção.
 //
-// Para desligar (e voltar a mostrar /clube/, /delivery/ etc.), troque ATIVO para false.
+// Para desligar (e voltar a mostrar /clube-da-pipoca, /delivery etc.), troque ATIVO para false.
 (function () {
   "use strict";
   var ATIVO = true;
   if (!ATIVO || !window.history || !history.replaceState) return;
 
   // Endereços técnicos que precisam continuar visíveis (painel e link de acompanhamento do pedido).
-  var TECNICOS = /^\/(painel|acompanhar)\//;
-  var caminho = location.pathname.replace(/index\.html$/, "");
+  var TECNICOS = /^\/(painel|acompanhar)$/;
+  // /delivery, /delivery.html e /index.html são tratados como o mesmo endereço
+  function normal(p) { p = p.replace(/\.html$/, ""); return (p === "/index" || p === "") ? "/" : p; }
+  var caminho = normal(location.pathname);
   if (TECNICOS.test(caminho)) return;
 
   var hashInicial = location.hash;
@@ -67,10 +69,10 @@
     try { url = new URL(a.getAttribute("href"), location.origin + caminho); } catch (err) { return; }
     if (url.origin !== location.origin) return;
     if (!url.hash) {
-      if (url.pathname.replace(/index\.html$/, "") !== caminho || url.search !== location.search) desmascarar();
+      if (normal(url.pathname) !== caminho || url.search !== location.search) desmascarar();
       return;
     }
-    var destino = url.pathname.replace(/index\.html$/, "");
+    var destino = normal(url.pathname);
     if (destino !== caminho) { desmascarar(); return; } // outra página: navegação normal
     var alvo = document.getElementById(decodeURIComponent(url.hash.slice(1)));
     if (!alvo) return;

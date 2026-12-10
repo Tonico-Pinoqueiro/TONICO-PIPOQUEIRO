@@ -277,7 +277,7 @@ if (orderButtons.length) {
   const drawer = document.createElement("dialog");
   drawer.className = "order-drawer";
   drawer.setAttribute("aria-labelledby", "order-drawer-title");
-  drawer.innerHTML = '<div class="order-drawer-head"><h2 id="order-drawer-title">Meu pedido</h2><button type="button" class="order-drawer-close" aria-label="Fechar meu pedido">×</button></div><p class="order-drawer-status" aria-live="polite"></p><ul class="order-drawer-list"></ul><div class="order-drawer-foot"><p class="order-drawer-total"></p><p class="order-drawer-note"></p><button type="button" class="order-drawer-checkout">Finalizar pedido</button><a class="order-drawer-more" href="/delivery/#pipocas">Ver cardápio</a><a class="order-drawer-track" href="/acompanhar/" hidden>Acompanhar meus pedidos</a></div>';
+  drawer.innerHTML = '<div class="order-drawer-head"><h2 id="order-drawer-title">Meu pedido</h2><button type="button" class="order-drawer-close" aria-label="Fechar meu pedido">×</button></div><p class="order-drawer-status" aria-live="polite"></p><ul class="order-drawer-list"></ul><div class="order-drawer-foot"><p class="order-drawer-total"></p><p class="order-drawer-note"></p><button type="button" class="order-drawer-checkout">Finalizar pedido</button><a class="order-drawer-more" href="/delivery#pipocas">Ver cardápio</a><a class="order-drawer-track" href="/acompanhar" hidden>Acompanhar meus pedidos</a></div>';
   document.body.append(drawer);
   const list = drawer.querySelector(".order-drawer-list");
   const drawerStatus = drawer.querySelector(".order-drawer-status");
@@ -353,7 +353,7 @@ if (orderButtons.length) {
   checkout.onclick = () => {
     drawer.close();
     if (window.tonicoShowCheckout) window.tonicoShowCheckout();
-    else location.href = "/delivery/?finalizar=1";
+    else location.href = "/delivery?finalizar=1";
   };
   more.onclick = event => {
     if (document.querySelector(".delivery-market")) {
@@ -533,7 +533,7 @@ if (market) {
     const note = document.createElement("p");
     note.textContent = (market.querySelector(".market-section:not([hidden])") ? "Resultados para “" : "Nenhum item encontrado para “") + search + "”. ";
     const clear = document.createElement("a");
-    clear.href = "/delivery/";
+    clear.href = "/delivery";
     clear.textContent = "Ver todo o cardápio";
     note.append(clear);
     market.querySelector(".market-categories").after(note);
@@ -662,7 +662,7 @@ if (market) {
     } else {
       try { localStorage.removeItem(customerKey); } catch {}
     }
-    const trackUrl = token ? tonicoSiteUrl("/acompanhar/?pedido=" + token) : "";
+    const trackUrl = token ? tonicoSiteUrl("/acompanhar?pedido=" + token) : "";
     if (token) {
       const mine = tonicoStore.get("tonico-my-orders", []).filter(saved => saved.token !== token);
       mine.unshift({ code, token, created_at: new Date().toISOString() });
@@ -887,7 +887,7 @@ if (trackPage) {
     for (const saved of mine) {
       const row = document.createElement("li");
       const link = document.createElement("a");
-      link.href = "/acompanhar/?pedido=" + encodeURIComponent(saved.token);
+      link.href = "/acompanhar?pedido=" + encodeURIComponent(saved.token);
       link.textContent = "Pedido " + saved.code + " · " + new Date(saved.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + " →";
       row.append(link);
       ul.append(row);
@@ -920,7 +920,7 @@ if (panel) {
   })[order.status];
   function customerMessage(order, status) {
     const first = order.customer_name.split(" ")[0];
-    const link = tonicoSiteUrl("/acompanhar/?pedido=" + order.token);
+    const link = tonicoSiteUrl("/acompanhar?pedido=" + order.token);
     const texts = {
       recebido: "Olá, " + first + "! Recebemos seu pedido " + order.code + " 🍿 Assim que o pagamento for confirmado, começamos a preparar. Acompanhe aqui: " + link,
       aceito: "Olá, " + first + "! Pagamento do pedido " + order.code + " confirmado ✅ Já vamos preparar. Acompanhe aqui: " + link,
