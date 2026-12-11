@@ -12,6 +12,8 @@
   "use strict";
   var ATIVO = true;
   if (!ATIVO || !window.history || !history.replaceState) return;
+  // Google Tag Assistant: o endereço precisa manter o ?gtm_debug enquanto a depuração estiver aberta
+  if (/[?&](gtm_debug|_dbg)=/.test(location.search)) return;
 
   // /delivery, /delivery.html e /index.html são tratados como o mesmo endereço
   function normal(p) { p = p.replace(/\.html$/, ""); return (p === "/index" || p === "") ? "/" : p; }

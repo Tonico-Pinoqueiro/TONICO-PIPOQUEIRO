@@ -1,55 +1,171 @@
-/* GA4: substitua somente pelo ID de métricas real G-... fornecido pelo Google. */
-(() => {
-  'use strict';
-  const ID = 'G-ZXB5X80HTC';
-  const KEY = 'tonico_analytics_consent_v1';
-  const pages = new Set(['/', '/clube', '/delivery', '/equipamentos']);
-  const path = (location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/$/, '') || '/');
-  const isPrivacy = path === '/privacidade';
-  if (!pages.has(path) && !isPrivacy) return;
-  const configured = /^G-[A-Z0-9]+$/.test(ID);
-  let enabled = false;
-  function read() { try { return localStorage.getItem(KEY); } catch { return null; } }
-  function store(value) { try { localStorage.setItem(KEY, value); } catch {} }
-  function activate() {
-    if (!configured || enabled || isPrivacy) return;
-    enabled = true;
-    window['ga-disable-' + ID] = false;
+/* Tonico Pipoqueiro — Google Analytics 4 com consentimento (LGPD).
+ *
+ * - O Google Analytics só é carregado DEPOIS que a pessoa clica em "Aceitar análise".
+ * - Mede visualizações de página e cliques no WhatsApp. Não envia nome, telefone, endereço,
+ *   itens do pedido, valores, dados de pagamento nem o texto das mensagens do WhatsApp.
+ * - A preferência pode ser alterada ou revogada a qualquer momento na Política de Privacidade.
+ * - Para trocar o ID de métricas, altere somente a constante ID abaixo.
+ */
+(function () {
+  "use strict";
+  var ID = "G-ZXB5X80HTC";
+  var CHAVE = "tonico_analytics_consent_v1";      // mesma chave da versão anterior: escolhas já feitas continuam valendo
+  var VALIDADE_DIAS = 365;                          // depois de 1 ano a pergunta aparece de novo
+  var POLITICA = "/privacidade#cookies";
+
+  if (window.__tonicoAnalytics) return;             // evita carregar duas vezes
+  window.__tonicoAnalytics = true;
+  if (!/^G-[A-Z0-9]+$/.test(ID)) return;
+
+  // ---------- Endereço sem dados pessoais ----------
+  // Só o caminho da página (/clube, /delivery...) e, se houver, os parâmetros de campanha (utm_).
+  // É lido agora, antes de o endereco.js limpar a barra.
+  function caminhoLimpo(p) { p = p.replace(/\/index\.html$/, "/").replace(/\.html$/, ""); return p.length > 1 ? p.replace(/\/$/, "") : "/"; }
+  var campanha = new URLSearchParams();
+  new URLSearchParams(location.search).forEach(function (v, k) { if (/^utm_(source|medium|campaign|term|content)$/.test(k)) campanha.set(k, v.slice(0, 100)); });
+  var PAGINA = location.origin + caminhoLimpo(location.pathname) + (campanha.toString() ? "?" + campanha : "");
+  var ORIGEM = "";
+  try { if (document.referrer) { var r = new URL(document.referrer); ORIGEM = r.origin + (r.origin === location.origin ? caminhoLimpo(r.pathname) : r.pathname); } } catch (e) { ORIGEM = ""; }
+
+  // ---------- Preferência guardada no aparelho ----------
+  function ler() {
+    try {
+      var v = localStorage.getItem(CHAVE);
+      if (v === "granted" || v === "denied") return v;            // formato da versão anterior
+      var o = JSON.parse(v || "null");
+      if (o && (o.escolha === "granted" || o.escolha === "denied") && Date.now() - o.data < VALIDADE_DIAS * 864e5) return o.escolha;
+    } catch (e) {}
+    return null;
+  }
+  function gravar(escolha) { try { localStorage.setItem(CHAVE, JSON.stringify({ escolha: escolha, data: Date.now() })); } catch (e) {} }
+
+  // ---------- Google Analytics (somente após o consentimento) ----------
+  var ativo = false;
+  function gtag() { window.dataLayer.push(arguments); }
+  function ativar() {
+    window["ga-disable-" + ID] = false;
+    if (ativo) { window.gtag("consent", "update", { analytics_storage: "granted" }); return; }
+    ativo = true;
     window.dataLayer = window.dataLayer || [];
-    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-    const gtag = window.gtag;
-    gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-    gtag('js', new Date());
-    gtag('config', ID, {send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+path,page_referrer:''});
-    gtag('event','page_view',{page_location:location.origin+path,page_referrer:''});
-    const script = document.createElement('script'); script.async = true;
-    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ID); document.head.append(script);
-    document.addEventListener('click', (event) => {
-      const a = event.target.closest?.('a[href]'); if (!a || read() !== 'granted') return;
-      let u; try { u = new URL(a.href, location.origin); } catch { return; }
-      if (['wa.me','api.whatsapp.com','web.whatsapp.com'].includes(u.hostname)) {
-        gtag('event','whatsapp_click',{page_location:location.origin+path,page_referrer:'',event_category:'contact'});
-      }
+    window.gtag = window.gtag || gtag;
+    window.gtag("consent", "default", {
+      analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+      functionality_storage: "denied", personalization_storage: "denied", security_storage: "granted"
+    });
+    window.gtag("set", "ads_data_redaction", true);
+    window.gtag("js", new Date());
+    window.gtag("config", ID, {
+      page_location: PAGINA, page_referrer: ORIGEM, page_title: document.title,
+      allow_google_signals: false, allow_ad_personalization_signals: false
+    });
+    if (!document.querySelector('script[src*="googletagmanager.com/gtag/js"]')) {
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtag/js?id=" + ID;
+      document.head.appendChild(s);
+    }
+  }
+  function apagarCookiesGA() {
+    var dominios = ["", location.hostname, "." + location.hostname.replace(/^www\./, "")];
+    document.cookie.split(";").forEach(function (c) {
+      var nome = c.split("=")[0].trim();
+      if (/^_ga($|_)|^_gid$|^_gat/.test(nome)) dominios.forEach(function (d) {
+        document.cookie = nome + "=; Max-Age=0; path=/" + (d ? "; domain=" + d : "");
+      });
     });
   }
-  function show() {
-    if (!configured || document.getElementById('tonico-cookie-choice')) return;
-    const panel = document.createElement('section'); panel.id = 'tonico-cookie-choice'; panel.className = 'tonico-cookie-choice';
-    panel.setAttribute('aria-label','Preferências de cookies de análise');
-    panel.innerHTML = '<div><strong>Sua privacidade importa</strong><p>Usamos cookies de análise opcionais para entender as visitas e melhorar o site. <a href="/privacidade#medicao">Saiba mais</a>.</p></div><div class="tonico-cookie-actions"><button type="button" data-choice="denied">Recusar</button><button type="button" data-choice="granted">Aceitar análise</button></div>';
-    panel.addEventListener('click', e => { const value=e.target.dataset.choice; if (!value) return; store(value); panel.remove(); if (value==='granted') activate(); else if(configured) window['ga-disable-'+ID]=true; const status=document.getElementById('tonico-analytics-status'); if(status) status.textContent='Preferência atualizada.'; });
-    document.body.append(panel);
+  function recusar() {
+    window["ga-disable-" + ID] = true;
+    if (ativo && window.gtag) window.gtag("consent", "update", { analytics_storage: "denied" });
+    apagarCookiesGA();
   }
-  if (isPrivacy) {
-    document.getElementById('tonico-analytics-reset')?.addEventListener('click', () => {
-      store('denied'); if(configured) window['ga-disable-'+ID]=true;
-      // Remove cookies de análise GA desta origem, inclusive no domínio principal.
-      for(const cookie of document.cookie.split(';')) {const name=cookie.trim().split('=')[0]; if(/^_ga(?:_|$)/.test(name)) {document.cookie=name+'=; Max-Age=0; path=/'; document.cookie=name+'=; Max-Age=0; path=/; domain=clubepipoca.com.br';}}
-      const status=document.getElementById('tonico-analytics-status'); if(status) status.textContent=configured?'Medição desativada. Escolha sua preferência.':'A medição de audiência ainda não está habilitada.';
-      if(configured) show();
+
+  // ---------- Cliques no WhatsApp (só o local do botão, nunca o link ou a mensagem) ----------
+  function localDoBotao(a) {
+    if (a.closest(".checkout-whatsapp, .checkout-done")) return "pedido_delivery";
+    if (a.closest(".whatsapp-float")) return "botao_flutuante";
+    if (a.closest(".cl-plan, .cl-plans, #planos")) return "clube_planos";
+    if (a.closest(".order-drawer, .shop-order")) return "carrinho";
+    if (a.closest("footer, .cl-footer")) return "rodape";
+    if (a.closest("header, .shop-header, .cl-header")) return "cabecalho";
+    return "pagina";
+  }
+  document.addEventListener("click", function (e) {
+    if (!ativo || ler() !== "granted") return;
+    var a = e.target.closest && e.target.closest("a[href]");
+    if (!a) return;
+    var host;
+    try { host = new URL(a.href, location.href).hostname; } catch (err) { return; }
+    if (!/(^|\.)wa\.me$|(^|\.)whatsapp\.com$/.test(host)) return;
+    window.gtag("event", "whatsapp_click", { link_local: localDoBotao(a), page_location: PAGINA, transport_type: "beacon" });
+  }, true);
+
+  // ---------- Banner de consentimento ----------
+  var banner = null;
+  function atualizarEstado(texto) {
+    document.querySelectorAll("[data-tonico-cookie-status]").forEach(function (el) { el.textContent = texto; });
+  }
+  function textoEstado() {
+    var v = ler();
+    return v === "granted" ? "Situação atual: medição de audiência ATIVADA." : v === "denied" ? "Situação atual: medição de audiência DESATIVADA." : "Situação atual: você ainda não escolheu.";
+  }
+  function escolher(escolha) {
+    gravar(escolha);
+    if (escolha === "granted") ativar(); else recusar();
+    fecharBanner();
+    atualizarEstado(textoEstado());
+  }
+  function fecharBanner() {
+    if (!banner) return;
+    banner.remove(); banner = null;
+    document.documentElement.classList.remove("tonico-consent-aberto");
+    document.documentElement.style.removeProperty("--tonico-consent-h");
+  }
+  function abrirBanner() {
+    if (banner) return;
+    banner = document.createElement("section");
+    banner.className = "tonico-consent";
+    banner.setAttribute("role", "region");
+    banner.setAttribute("aria-label", "Preferência de cookies de análise");
+    banner.innerHTML =
+      '<p class="tonico-consent-texto"><strong>Cookies de análise</strong> Usamos o Google Analytics para contar as visitas e saber quais páginas ajudam mais, somente se você permitir. ' +
+      'Não coletamos nome, telefone, endereço, pedidos nem dados de pagamento.</p>' +
+      '<div class="tonico-consent-acoes">' +
+      '<a class="tonico-consent-link" href="' + POLITICA + '">Política de Privacidade</a>' +
+      '<button type="button" class="tonico-consent-recusar" data-escolha="denied">Recusar</button>' +
+      '<button type="button" class="tonico-consent-aceitar" data-escolha="granted">Aceitar análise</button>' +
+      '</div>';
+    banner.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-escolha]");
+      if (b) escolher(b.getAttribute("data-escolha"));
     });
-    return;
+    document.body.appendChild(banner);
+    document.documentElement.classList.add("tonico-consent-aberto");
+    var medir = function () { if (banner) document.documentElement.style.setProperty("--tonico-consent-h", banner.offsetHeight + "px"); };
+    medir();
+    if (window.ResizeObserver) new ResizeObserver(medir).observe(banner); else window.addEventListener("resize", medir);
   }
-  if (!configured) return;
-  if (read()==='granted') activate(); else if(read()!=='denied') show();
+
+  // ---------- Controles na Política de Privacidade (alterar ou revogar) ----------
+  function ligarControles() {
+    document.querySelectorAll("[data-tonico-cookie]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var acao = b.getAttribute("data-tonico-cookie");
+        if (acao === "aceitar") escolher("granted");
+        else if (acao === "recusar") escolher("denied");
+        else { fecharBanner(); abrirBanner(); }
+      });
+    });
+    atualizarEstado(textoEstado());
+  }
+  window.tonicoCookies = { abrir: abrirBanner, aceitar: function () { escolher("granted"); }, recusar: function () { escolher("denied"); }, estado: ler };
+
+  function iniciar() {
+    ligarControles();
+    var v = ler();
+    if (v === "granted") ativar();
+    else if (v === "denied") { window["ga-disable-" + ID] = true; apagarCookiesGA(); }
+    else abrirBanner();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

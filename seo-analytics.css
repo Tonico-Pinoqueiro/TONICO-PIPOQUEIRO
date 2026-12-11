@@ -1,0 +1,37 @@
+/* Tonico Pipoqueiro — banner de consentimento de cookies de análise (seo-analytics.js) */
+.tonico-consent {
+  position: fixed; z-index: 70; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 2rem)); box-sizing: border-box;
+  display: grid; gap: .85rem; padding: 1.05rem 1.15rem;
+  background: #071441; color: #fff; border: 2px solid #ffab32; border-radius: 16px;
+  box-shadow: 0 12px 32px #07144166;
+  font: 500 .95rem/1.45 "Source Sans 3", "Inter", system-ui, sans-serif;
+}
+.tonico-consent-texto { margin: 0; }
+.tonico-consent-texto strong { display: block; margin-bottom: .2rem; color: #ffab32; font-size: 1.05rem; font-weight: 850; }
+.tonico-consent-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.tonico-consent-acoes button {
+  min-height: 44px; padding: .55rem 1.05rem; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 850; line-height: 1.1;
+}
+.tonico-consent-aceitar { background: #ffab32; color: #071441; border: 2px solid #ffab32; }
+.tonico-consent-aceitar:hover { background: #ffc14f; border-color: #ffc14f; }
+.tonico-consent-recusar { background: transparent; color: #fff; border: 2px solid #ffffffb3; }
+.tonico-consent-recusar:hover { border-color: #fff; background: #ffffff14; }
+.tonico-consent-link { margin-right: auto; color: #fff !important; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.tonico-consent button:focus-visible, .tonico-consent-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Celular: faixa na base da tela, sem cobrir o botão do WhatsApp */
+@media (max-width: 600px) {
+  .tonico-consent { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 16px 16px 0 0; border-width: 2px 0 0; padding: .95rem 1rem calc(.95rem + env(safe-area-inset-bottom)); font-size: .9rem; }
+  .tonico-consent-acoes { display: grid; grid-template-columns: 1fr 1fr; }
+  .tonico-consent-link { grid-column: 1 / -1; justify-content: center; min-height: 36px; }
+  .tonico-consent-aberto .whatsapp-float { bottom: calc(var(--tonico-consent-h, 0px) + .8rem); }
+}
+
+/* Controles na Política de Privacidade */
+.tonico-cookie-controles { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 .4rem; }
+.tonico-cookie-controles button { min-height: 44px; padding: .55rem 1.1rem; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800; border: 2px solid #071441; background: #fff; color: #071441; }
+.tonico-cookie-controles button[data-tonico-cookie="aceitar"] { background: #071441; color: #fff; }
+.tonico-cookie-controles button:focus-visible { outline: 3px solid #ffab32; outline-offset: 3px; }
+.tonico-cookie-status { font-weight: 700; }
