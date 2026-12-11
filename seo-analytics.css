@@ -1,32 +1,40 @@
 /* Tonico Pipoqueiro — banner de consentimento de cookies de análise (seo-analytics.js) */
 .tonico-consent {
-  position: fixed; z-index: 70; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom));
-  width: min(440px, calc(100vw - 2rem)); box-sizing: border-box;
-  display: grid; gap: .85rem; padding: 1.05rem 1.15rem;
-  background: #071441; color: #fff; border: 2px solid #ffab32; border-radius: 16px;
-  box-shadow: 0 12px 32px #07144166;
+  position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; gap: 1rem 2rem;
+  padding: 1rem max(1.5rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  background: #071441; color: #fff; border-top: 3px solid #ffab32;
+  box-shadow: 0 -8px 24px #07144140;
   font: 500 .95rem/1.45 "Source Sans 3", "Inter", system-ui, sans-serif;
 }
-.tonico-consent-texto { margin: 0; }
-.tonico-consent-texto strong { display: block; margin-bottom: .2rem; color: #ffab32; font-size: 1.05rem; font-weight: 850; }
-.tonico-consent-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.tonico-consent-texto { margin: 0; max-width: 760px; }
+.tonico-consent-texto strong { margin-right: .35rem; color: #ffab32; font-size: 1.02rem; font-weight: 850; }
+.tonico-consent-acoes { display: flex; flex-wrap: nowrap; align-items: center; gap: .6rem; flex: none; }
 .tonico-consent-acoes button {
-  min-height: 44px; padding: .55rem 1.05rem; border-radius: 999px; cursor: pointer;
-  font: inherit; font-weight: 850; line-height: 1.1;
+  min-height: 44px; padding: .55rem 1.2rem; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 850; line-height: 1.1; white-space: nowrap;
 }
 .tonico-consent-aceitar { background: #ffab32; color: #071441; border: 2px solid #ffab32; }
 .tonico-consent-aceitar:hover { background: #ffc14f; border-color: #ffc14f; }
 .tonico-consent-recusar { background: transparent; color: #fff; border: 2px solid #ffffffb3; }
 .tonico-consent-recusar:hover { border-color: #fff; background: #ffffff14; }
-.tonico-consent-link { margin-right: auto; color: #fff !important; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.tonico-consent-link { margin-right: .4rem; color: #fff !important; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 .tonico-consent button:focus-visible, .tonico-consent-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* enquanto a faixa estiver aberta, o botão do WhatsApp fica logo acima dela */
+.tonico-consent-aberto .whatsapp-float { bottom: calc(var(--tonico-consent-h, 0px) + .8rem); }
 
-/* Celular: faixa na base da tela, sem cobrir o botão do WhatsApp */
+/* Telas médias: texto em cima, botões embaixo */
+@media (max-width: 980px) {
+  .tonico-consent { flex-direction: column; align-items: stretch; gap: .75rem; }
+  .tonico-consent-texto { max-width: none; }
+  .tonico-consent-acoes { justify-content: flex-end; }
+}
+/* Celular: botões dividem a largura */
 @media (max-width: 600px) {
-  .tonico-consent { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 16px 16px 0 0; border-width: 2px 0 0; padding: .95rem 1rem calc(.95rem + env(safe-area-inset-bottom)); font-size: .9rem; }
+  .tonico-consent { padding: .9rem 1rem calc(.9rem + env(safe-area-inset-bottom)); font-size: .9rem; }
+  .tonico-consent-texto strong { display: block; margin: 0 0 .15rem; }
   .tonico-consent-acoes { display: grid; grid-template-columns: 1fr 1fr; }
-  .tonico-consent-link { grid-column: 1 / -1; justify-content: center; min-height: 36px; }
-  .tonico-consent-aberto .whatsapp-float { bottom: calc(var(--tonico-consent-h, 0px) + .8rem); }
+  .tonico-consent-link { grid-column: 1 / -1; justify-content: center; min-height: 36px; margin: 0; }
 }
 
 /* Controles na Política de Privacidade */
