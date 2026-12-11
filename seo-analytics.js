@@ -82,6 +82,7 @@
 
   // ---------- Cliques no WhatsApp (só o local do botão, nunca o link ou a mensagem) ----------
   function localDoBotao(a) {
+    if (a.closest(".orcamento-form")) return "orcamento";
     if (a.closest(".checkout-whatsapp, .checkout-done")) return "pedido_delivery";
     if (a.closest(".whatsapp-float")) return "botao_flutuante";
     if (a.closest(".cl-plan, .cl-plans, #planos")) return "clube_planos";
@@ -97,7 +98,13 @@
     var host;
     try { host = new URL(a.href, location.href).hostname; } catch (err) { return; }
     if (!/(^|\.)wa\.me$|(^|\.)whatsapp\.com$/.test(host)) return;
-    window.gtag("event", "whatsapp_click", { link_local: localDoBotao(a), page_location: PAGINA, transport_type: "beacon" });
+    var local = localDoBotao(a);
+    // formulário de orçamento incompleto: o envio é bloqueado, então o clique não é contado
+    if (local === "orcamento") {
+      var vazio = ["orc-tipo", "orc-data", "orc-local"].some(function (id) { var c = document.getElementById(id); return c && !c.value.trim(); });
+      if (vazio) return;
+    }
+    window.gtag("event", "whatsapp_click", { link_local: local, page_location: PAGINA, transport_type: "beacon" });
   }, true);
 
   // ---------- Banner de consentimento ----------
