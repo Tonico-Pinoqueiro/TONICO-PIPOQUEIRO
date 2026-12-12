@@ -49,7 +49,7 @@
   // (letras minúsculas, números, - e _), até 40 caracteres, sem sequências de 5 ou mais dígitos (telefones, CPF) e sem @.
   // utm_term e utm_id são descartados (podem trazer o que a pessoa digitou).
   // Origem da visita: sites de fora entram só pelo domínio (sem caminho, sem parâmetros).
-  var PUBLICAS = ["/", "/eventos", "/eventos-corporativos", "/orcamento", "/delivery", "/clube", "/equipamentos", "/privacidade"];
+  var PUBLICAS = ["/", "/eventos", "/eventos-corporativos", "/orcamento", "/delivery", "/clube", "/equipamentos", "/privacidade", "/historia"];
   function caminhoLimpo(p) {
     p = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
     p = p.length > 1 ? p.replace(/\/$/, "") : "/";
