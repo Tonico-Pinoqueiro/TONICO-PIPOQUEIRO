@@ -3,7 +3,7 @@
 window.tonicoDeliveryConfig = {
   // Loja nova do Delivery (2026): deixe false até aprovar a versão de teste (/delivery-nova).
   // No dia da troca, mude para true junto com o novo delivery.html.
-  lojaNova: false,
+  lojaNova: true,
 
   url: "https://dfaihuyhdpfvfnjuvcds.supabase.co",
   publicKey: "sb_publishable_NbAf8LukGSu_2-cL0L1jeA_q12N5Qpe",

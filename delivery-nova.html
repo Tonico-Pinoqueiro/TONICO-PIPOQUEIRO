@@ -11,13 +11,15 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/assets/tonico-capa-panoramica.webp" as="image" media="(min-width: 641px)">
+<link rel="preload" href="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" as="image" media="(max-width: 640px)">
 <link rel="preload" href="/assets/delivery/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261213">
+<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261213b">
 <link rel="stylesheet" href="/seo-analytics.css?v=20261211">
 <script src="/qrcode.js?v=20261210" defer></script>
 <script src="/delivery-config.js?v=20261210" defer></script>
 <script src="/site.js?v=20261210" defer></script>
-<script src="/assets/delivery/delivery-loja.js?v=20261213" defer></script>
+<script src="/assets/delivery/delivery-loja.js?v=20261213b" defer></script>
 <script src="/seo-analytics.js?v=20261212" defer></script>
 <script src="/endereco.js?v=20261210c" defer></script>
 </head>
@@ -26,17 +28,10 @@
 
 <main class="dl-pagina">
   <section class="dl-topo dl-cartao" aria-label="Tonico Pipoqueiro Delivery">
-    <div class="dl-banner" aria-hidden="true">
-      <span class="dl-banner-texto">Pipocas<br>Fresquinhas</span>
-      <svg class="dl-banner-raios" viewBox="0 0 40 40"><path d="M6 20 L2 8 M14 14 L12 2 M22 12 L26 2" stroke="#ffc928" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
-      <img class="dl-banner-pipoca dl-banner-pipoca-a" src="/assets/delivery/pipoca-monte.webp" alt="" width="418" height="118">
-      <img class="dl-banner-pipoca dl-banner-pipoca-b" src="/assets/delivery/pipoca-monte.webp" alt="" width="418" height="118">
-      <img class="dl-banner-pipoca dl-banner-pipoca-c" src="/assets/delivery/pipoca-monte.webp" alt="" width="418" height="118">
-    </div>
-    <div class="dl-logo">
-      <img src="/assets/logo-tonico-original.png" alt="Tonico Pipoqueiro" width="2105" height="747">
-      <span>Delivery</span>
-    </div>
+    <picture class="dl-capa">
+      <source media="(max-width: 640px)" srcset="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" width="1115" height="500">
+      <img src="/assets/tonico-capa-panoramica.webp" alt="Tonico Pipoqueiro Delivery, pipoca quentinha em São José dos Campos, com mascote oficial e balde de pipoca." width="1500" height="500" fetchpriority="high">
+    </picture>
     <div class="dl-topo-corpo">
       <div class="dl-acoes">
         <button type="button" class="dl-icone" data-acao="pesquisar" aria-label="Pesquisar produtos" aria-expanded="false" aria-controls="dl-pesquisa">
