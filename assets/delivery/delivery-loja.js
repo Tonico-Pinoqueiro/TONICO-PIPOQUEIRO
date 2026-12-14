@@ -289,20 +289,30 @@
     const itens = [];
     if ($("#dl-sec-destaques")) itens.push(["destaques", "Mais para você"]);
     for (const c of C.categories) if ($("#dl-sec-" + c.id)) itens.push([c.id, c.name]);
-    for (const nav of $$(".dl-abas")) {
-      nav.replaceChildren(...itens.map(([id, nome], i) => el("button", { type: "button", class: "dl-aba", dataset: { alvo: id }, "aria-current": i === 0 ? "true" : null, text: nome,
-        tabindex: nav.classList.contains("dl-abas-fixas") ? "-1" : null,
-        onclick: () => { marcarAba(id); montarAbas.pausa = Date.now() + 900; $("#dl-sec-" + id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); } })));
-    }
-    for (const nav of $$(".dl-abas")) {
-      const fade = () => { nav.classList.toggle("dl-rola", nav.scrollWidth > nav.clientWidth + 2); nav.classList.toggle("dl-fim", nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4); };
-      nav.addEventListener("scroll", fade, { passive: true });
-      addEventListener("resize", fade);
-      requestAnimationFrame(fade);
-    }
-    const original = $(".dl-topo .dl-abas");
-    const fixa = $(".dl-abas-fixas");
-    new IntersectionObserver(([e]) => { fixa.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(original);
+    const irPara = id => {
+      marcarAba(id);
+      montarAbas.pausa = Date.now() + 900;
+      $("#dl-sec-" + id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    };
+    const nav = $(".dl-categorias .dl-abas");
+    nav.replaceChildren(...itens.map(([id, nome], i) => el("button", { type: "button", class: "dl-aba", dataset: { alvo: id },
+      "aria-current": i === 0 ? "true" : null, text: nome, onclick: () => irPara(id) })));
+    // Janela "Categorias" (botão ☰), no modelo das lojas de delivery
+    const janela = $(".dl-cat-janela");
+    $(".dl-cat-lista").replaceChildren(...itens.map(([id, nome]) => el("li", {},
+      el("button", { type: "button", class: "dl-cat-item", dataset: { alvo: id }, text: nome,
+        onclick: () => { janela.close(); irPara(id); } }))));
+    $(".dl-menu-cat").onclick = () => {
+      const atual = $(".dl-categorias .dl-aba[aria-current]")?.dataset.alvo;
+      for (const b of $$(".dl-cat-item")) b.toggleAttribute("aria-current", b.dataset.alvo === atual);
+      janela.showModal();
+    };
+    $(".dl-cat-fechar").onclick = () => janela.close();
+    janela.onclick = e => { if (e.target === janela) janela.close(); };
+    const fade = () => { nav.classList.toggle("dl-rola", nav.scrollWidth > nav.clientWidth + 2); nav.classList.toggle("dl-fim", nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4); };
+    nav.onscroll = fade;
+    addEventListener("resize", fade);
+    requestAnimationFrame(fade);
     // Aba ativa = última seção cujo topo já passou da linha logo abaixo das abas
     if (!montarAbas.ouvindo) {
       montarAbas.ouvindo = true;
@@ -313,7 +323,8 @@
           pedido = 0;
           const secoes = $$(".dl-secao:not([hidden])");
           let atual = secoes[0];
-          for (const s of secoes) if (s.getBoundingClientRect().top <= 170) atual = s;
+          const linha = $(".dl-categorias").getBoundingClientRect().bottom + 40;
+          for (const s of secoes) if (s.getBoundingClientRect().top <= linha) atual = s;
           if (atual) marcarAba(atual.dataset.aba, false);
         });
       }, { passive: true });

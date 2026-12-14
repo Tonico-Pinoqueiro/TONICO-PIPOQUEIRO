@@ -28,10 +28,10 @@
   --dl-corpo: "PT Sans", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 70px; }
+html { scroll-padding-top: 0; }
 body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 16px/1.35 var(--dl-corpo); -webkit-font-smoothing: antialiased; }
 .dl button, .dl input, .dl textarea { font: inherit; color: inherit; }
-.dl .dl-botao { color: #fff; }
+.dl .dl-botao, .dl .dl-barra-botao { color: #fff; }
 .dl .dl-botao-secundario { color: var(--dl-vermelho); }
 .dl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .dl a { color: inherit; }
@@ -39,7 +39,7 @@ body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 
 
 .dl-aviso-teste { margin: 0; padding: .45rem 1rem; text-align: center; font-size: .86rem; background: #fff3c4; color: #5a4300; border-bottom: 1px solid #f0d77a; }
 
-.dl-pagina { width: min(760px, 100% - 24px); margin: 14px auto 120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.dl-pagina { width: min(1280px, 100% - 24px); margin: 12px auto 120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .dl-cartao { background: var(--dl-cartao); border-radius: var(--dl-raio); box-shadow: var(--dl-sombra); }
 
 /* ---------- Topo ---------- */
@@ -94,22 +94,37 @@ body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 
 .dl-pesquisa input { width: 100%; padding: .7rem 1rem; border: 1.5px solid #e4d6c7; border-radius: 999px; background: var(--dl-bege-claro); outline: none; }
 .dl-pesquisa input:focus { border-color: var(--dl-laranja); background: #fff; }
 
-/* ---------- Abas de categorias ---------- */
-.dl-abas { display: flex; gap: 0; margin: 14px -18px 0; padding: 12px 12px 2px; border-top: 1px solid var(--dl-linha); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+/* ---------- Barra de categorias (☰ + abas com sublinhado), fixa no topo ao rolar ---------- */
+.dl-categorias { position: sticky; top: 0; z-index: 30; display: flex; align-items: stretch; background: #fff; border-radius: 16px; box-shadow: 0 4px 16px rgba(70, 40, 20, .1); overflow: hidden; }
+.dl-menu-cat { flex: 0 0 auto; width: 68px; border: 0; border-right: 1px solid #e8e1d9; background: #fff; display: grid; place-items: center; cursor: pointer; }
+.dl-menu-cat svg { width: 28px; height: 28px; fill: none; stroke: var(--dl-titulo); stroke-width: 2.4; stroke-linecap: round; }
+.dl-menu-cat:hover, .dl-menu-cat:focus-visible { background: var(--dl-bege-claro); }
+.dl-abas { flex: 1; min-width: 0; display: flex; gap: 6px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .dl-abas::-webkit-scrollbar { display: none; }
-.dl-abas.dl-rola { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.dl-abas.dl-rola { -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); mask-image: linear-gradient(90deg, #000 90%, transparent); }
 .dl-abas.dl-rola.dl-fim { -webkit-mask-image: none; mask-image: none; }
-.dl-aba { flex: 0 0 auto; position: relative; border: 0; background: transparent; padding: 8px 18px; margin: 0 2px; border-radius: 999px; font: 500 .95rem/1.1 var(--dl-corpo); color: var(--dl-titulo); cursor: pointer; white-space: nowrap; scroll-snap-align: center; }
-.dl-aba + .dl-aba::before { content: ""; position: absolute; left: -3px; top: 20%; height: 60%; border-left: 1px solid #d9cfc5; }
-.dl-aba[aria-current="true"] { background: var(--dl-bege); color: var(--dl-vermelho); font-weight: 700; }
-.dl-aba[aria-current="true"]::before, .dl-aba[aria-current="true"] + .dl-aba::before { display: none; }
-.dl-abas-fixas { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(760px, 100%); z-index: 30; margin: 0; background: #fff; border-radius: 0 0 16px 16px; box-shadow: var(--dl-sombra); padding: 8px 10px; border-top: 0; }
+.dl .dl-aba { flex: 0 0 auto; position: relative; border: 0; background: transparent; padding: 20px 16px 22px; font: 600 1.12rem/1.1 var(--dl-titulos); color: #6d625a; cursor: pointer; white-space: nowrap; scroll-snap-align: center; }
+.dl .dl-aba:hover { color: var(--dl-titulo); }
+.dl .dl-aba[aria-current="true"] { color: var(--dl-laranja); }
+.dl .dl-aba[aria-current="true"]::after { content: ""; position: absolute; left: 50%; bottom: 10px; width: 44px; height: 5px; margin-left: -22px; border-radius: 999px; background: var(--dl-laranja); }
+
+/* Janela "Categorias" */
+.dl-cat-janela { width: min(680px, 100%); }
+.dl-cat-cabeca { display: flex; align-items: center; justify-content: space-between; padding: 26px 30px; border-bottom: 1px solid #e8e1d9; }
+.dl-cat-cabeca h2 { margin: 0; font: 600 2rem/1.1 var(--dl-titulos); color: var(--dl-titulo); }
+.dl-cat-fechar { width: 46px; height: 46px; border: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.dl-cat-fechar:hover { background: var(--dl-bege-claro); }
+.dl-cat-fechar svg { width: 28px; height: 28px; fill: none; stroke: var(--dl-titulo); stroke-width: 2.6; stroke-linecap: round; }
+.dl-cat-lista { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+.dl .dl-cat-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #ece6df; background: #fff; padding: 26px 30px; font: 600 1.35rem/1.2 var(--dl-titulos); color: var(--dl-titulo); cursor: pointer; }
+.dl .dl-cat-item:hover { background: var(--dl-bege-claro); }
+.dl .dl-cat-item[aria-current] { background: #fbe9b4; }
 
 /* ---------- Seções ---------- */
 .dl-carregando, .dl-sem-resultado { text-align: center; color: var(--dl-suave); padding: 24px; }
 .dl-erro { background: #fff; border-radius: var(--dl-raio); padding: 18px; color: var(--dl-vermelho-escuro); text-align: center; }
 .dl-secoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.dl-secao { padding: 6px 6px 8px; scroll-margin-top: 70px; }
+.dl-secao { padding: 6px 6px 8px; scroll-margin-top: 78px; }
 .dl-secao-titulo {
   display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 10px 14px; border-radius: 16px 16px 12px 12px;
   background: linear-gradient(180deg, var(--dl-bege), #fdf1e3); color: var(--dl-vermelho-escuro); font: 600 1.32rem/1.1 var(--dl-titulos);
@@ -161,7 +176,7 @@ body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 
 
 /* ---------- Barra do carrinho ---------- */
 .dl-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(232, 235, 240, .96) 30%); }
-.dl-barra-botao { width: min(736px, 100%); margin: 0 auto; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 16px; background: var(--dl-vermelho); color: #fff; padding: 14px 18px; cursor: pointer; box-shadow: 0 8px 24px rgba(160, 20, 10, .35); font-weight: 700; }
+.dl-barra-botao { width: min(1256px, 100%); margin: 0 auto; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 16px; background: var(--dl-vermelho); color: #fff; padding: 14px 18px; cursor: pointer; box-shadow: 0 8px 24px rgba(160, 20, 10, .35); font-weight: 700; }
 .dl-barra-qtd { background: rgba(255, 255, 255, .2); border-radius: 999px; padding: 2px 10px; font-size: .9rem; }
 .dl-barra-total { margin-left: auto; font-size: 1.05rem; }
 .dl-barra-ver { font: 600 1rem/1 var(--dl-titulos); }
@@ -287,8 +302,13 @@ body.dl.dl-com-barra .seo-consent, body.dl.dl-com-barra .tonico-consent { bottom
   .dl-topo h1 { margin: 34px 0 0; }
   .dl-info { font-size: .8rem; }
   .dl-info li { padding: 0 8px; }
-  .dl-abas { margin: 12px -12px 0; padding: 10px 8px 2px; }
-  .dl-aba { padding: 8px 14px; font-size: .92rem; }
+  .dl-categorias { border-radius: 0 0 14px 14px; margin: 0 -8px; }
+  .dl-menu-cat { width: 54px; }
+  .dl .dl-aba { padding: 16px 12px 19px; font-size: 1rem; }
+  .dl .dl-aba[aria-current="true"]::after { bottom: 8px; width: 34px; margin-left: -17px; }
+  .dl-cat-cabeca { padding: 20px 20px; }
+  .dl-cat-cabeca h2 { font-size: 1.6rem; }
+  .dl .dl-cat-item { padding: 20px; font-size: 1.15rem; }
   .dl-secao-titulo { font-size: 1.18rem; }
   .dl-lista { padding: 0 4px; }
   .dl-item { grid-template-columns: 1fr 112px 36px; gap: 10px; padding: 12px 4px 12px 10px; }
