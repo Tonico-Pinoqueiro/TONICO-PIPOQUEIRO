@@ -43,6 +43,9 @@ body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 
 .dl-cartao { background: var(--dl-cartao); border-radius: var(--dl-raio); box-shadow: var(--dl-sombra); }
 
 /* ---------- Topo ---------- */
+/* Capa: arte panorâmica oficial inteira, sem cortes (no celular, a versão preparada para telas estreitas) */
+.dl-capa { display: block; background: #010c46; }
+.dl-capa img { display: block; width: 100%; height: auto; aspect-ratio: 1500 / 500; }
 .dl-topo { position: relative; overflow: hidden; }
 .dl-banner {
   position: relative; height: 150px; overflow: hidden;
@@ -71,7 +74,7 @@ body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 
 .dl-logo img { width: 124px; height: auto; display: block; }
 .dl-logo span { background: var(--dl-vermelho); color: #fff; font: 600 13px/1 var(--dl-titulos); padding: 4px 12px 5px; border-radius: 999px; border: 2px solid #fff; }
 
-.dl-topo-corpo { position: relative; margin-top: -22px; background: #fff; border-radius: var(--dl-raio) var(--dl-raio) 0 0; padding: 30px 18px 14px; text-align: center; }
+.dl-topo-corpo { position: relative; background: #fff; padding: 16px 18px 14px; text-align: center; }
 .dl-acoes { position: absolute; right: 16px; top: 12px; display: flex; gap: 4px; }
 .dl-icone { width: 38px; height: 38px; border: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .dl-icone:hover, .dl-icone:focus-visible { background: var(--dl-bege-claro); }
@@ -278,9 +281,10 @@ body.dl.dl-com-barra .seo-consent, body.dl.dl-com-barra .tonico-consent { bottom
   .dl-logo { width: 112px; height: 112px; margin-left: -56px; top: 10px; border-width: 4px; gap: 4px; }
   .dl-logo img { width: 88px; }
   .dl-logo span { font-size: 11px; padding: 3px 9px 4px; }
-  .dl-topo-corpo { padding: 22px 12px 10px; }
+  .dl-capa img { aspect-ratio: 1115 / 500; }
+  .dl-topo-corpo { padding: 12px 12px 10px; }
   .dl-acoes { right: 8px; top: 8px; }
-  .dl-topo h1 { margin-top: 12px; }
+  .dl-topo h1 { margin: 34px 0 0; }
   .dl-info { font-size: .8rem; }
   .dl-info li { padding: 0 8px; }
   .dl-abas { margin: 12px -12px 0; padding: 10px 8px 2px; }
