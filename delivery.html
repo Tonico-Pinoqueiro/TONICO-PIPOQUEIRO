@@ -32,12 +32,12 @@
 <link rel="preload" href="/assets/tonico-capa-panoramica.webp" as="image" media="(min-width: 641px)">
 <link rel="preload" href="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" as="image" media="(max-width: 640px)">
 <link rel="preload" href="/assets/delivery/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261213b">
+<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261213c">
 <link rel="stylesheet" href="/seo-analytics.css?v=20261211">
 <script src="/qrcode.js?v=20261210" defer></script>
 <script src="/delivery-config.js?v=20261210" defer></script>
 <script src="/site.js?v=20261210" defer></script>
-<script src="/assets/delivery/delivery-loja.js?v=20261213b" defer></script>
+<script src="/assets/delivery/delivery-loja.js?v=20261213c" defer></script>
 <script src="/seo-analytics.js?v=20261212" defer></script>
 <script src="/endereco.js?v=20261210c" defer></script>
 </head>
@@ -70,11 +70,15 @@
         <label class="dl-sr" for="dl-busca">Pesquisar no cardápio</label>
         <input id="dl-busca" type="search" placeholder="Busque pipoca, combo, refrigerante…" autocomplete="off" enterkeyhint="search">
       </div>
-      <nav class="dl-abas" aria-label="Categorias do cardápio"></nav>
     </div>
   </section>
 
-  <nav class="dl-abas dl-abas-fixas" aria-hidden="true" hidden></nav>
+  <div class="dl-categorias">
+    <button type="button" class="dl-menu-cat" aria-label="Ver todas as categorias" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <nav class="dl-abas" aria-label="Categorias do cardápio"></nav>
+  </div>
 
   <p class="dl-carregando" role="status">Carregando o cardápio…</p>
   <div class="dl-erro" role="alert" hidden></div>
@@ -94,6 +98,12 @@
     <span class="dl-barra-ver">Ver carrinho</span>
   </button>
 </div>
+
+<dialog class="dl-folha dl-cat-janela" aria-labelledby="dl-cat-titulo">
+  <div class="dl-cat-cabeca"><h2 id="dl-cat-titulo">Categorias</h2><button type="button" class="dl-cat-fechar" aria-label="Fechar categorias">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <ul class="dl-cat-lista"></ul>
+</dialog>
 
 <dialog class="dl-folha dl-produto" aria-labelledby="dl-produto-nome">
   <form method="dialog" class="dl-produto-form" novalidate></form>
