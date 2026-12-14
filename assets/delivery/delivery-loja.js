@@ -92,7 +92,8 @@
   }
 
   // ---------- Preços (só exibição; o servidor confere) ----------
-  const queijoIncluso = p => (p.id.startsWith("pipoca-com-queijo") || String(p.cheese_target || "").startsWith("pipoca-com-queijo")) ? Number(C.settings.cheese_grams) : 0;
+  // Queijo que já vem na pipoca c/ queijo (pode ser diferente da porção do adicional)
+  const queijoIncluso = p => (p.id.startsWith("pipoca-com-queijo") || String(p.cheese_target || "").startsWith("pipoca-com-queijo")) ? Number(C.settings.cheese_included_grams ?? C.settings.cheese_grams) : 0;
 
   function calcular(linha) {
     const p = P[linha.product_id];
@@ -162,7 +163,7 @@
   // ---------- Fotos ----------
   function foto(p, extra = "") {
     if (!p) return el("span", { class: "dl-foto dl-foto-pendente" + extra }, el("span", { text: "Foto em breve" }));
-    const tipo = p.category_id === "bebidas" ? " dl-foto-bebida" : p.id.startsWith("pipoca-") ? " dl-foto-pipoca" : "";
+    const tipo = p.category_id === "bebidas" ? " dl-foto-bebida" : p.id.startsWith("pipoca-") ? " dl-foto-pipoca" : " dl-foto-cena";
     if (p.image) {
       return el("span", { class: "dl-foto" + tipo + extra }, el("img", { src: p.image, alt: p.display, loading: "lazy", decoding: "async" }));
     }
@@ -372,7 +373,7 @@
   function montarCompartilhar() {
     $('[data-acao="compartilhar"]').onclick = async () => {
       const url = tonicoSiteUrl("/delivery");
-      const dados = { title: "Tonico Pipoqueiro Delivery", text: "Pipoca fresquinha do Tonico Pipoqueiro, tradição desde 1977.", url };
+      const dados = { title: "Tonico Pipoqueiro Delivery", text: "Pipoca fresquinha do Tonico Pipoqueiro, pipoca premium desde 1977.", url };
       try {
         if (navigator.share) { await navigator.share(dados); return; }
       } catch (erro) { if (erro.name === "AbortError") return; }
@@ -410,6 +411,11 @@
     const estado = linhaExistente
       ? { ...linhaExistente, choices: { ...(linhaExistente.choices || {}) } }
       : { uid: null, product_id: id, quantity: 1, choices: {}, cheese: 0, note: "" };
+    // Grupo com uma única opção disponível (ex.: só a pipoca de caramelo): já vem escolhida
+    for (const g of GRUPOS[id] || []) {
+      const livres = (OPCOES[g.id] || []).filter(o => P[o.product_id] && P[o.product_id].available);
+      if (!estado.choices[g.id] && livres.length === 1) estado.choices[g.id] = livres[0].product_id;
+    }
     const grupos = GRUPOS[p.id] || [];
     const queijo = P[QUEIJO];
     const aceitaQueijo = p.cheese_ok && queijo && queijo.available;
