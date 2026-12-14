@@ -273,7 +273,23 @@ function uberBox(address) {
 }
 
 const orderButtons = document.querySelectorAll(".shop-order");
-if (orderButtons.length) {
+// Loja nova do Delivery (2026): com lojaNova = true no delivery-config.js, o botão "Meu pedido"
+// mostra o carrinho novo e leva direto ao carrinho da loja. Com false, tudo continua como antes.
+if (orderButtons.length && (window.tonicoDeliveryConfig || {}).lojaNova === true) {
+  const contarNovo = () => {
+    let n = 0;
+    try { n = (JSON.parse(localStorage.getItem("tonico-delivery-v2")) || []).reduce((t, l) => t + (Number(l && l.quantity) || 0), 0); } catch {}
+    for (const button of orderButtons) {
+      button.querySelector(".shop-order-count").textContent = n;
+      button.classList.toggle("has-items", n > 0);
+    }
+  };
+  contarNovo();
+  window.addEventListener("storage", event => { if (event.key === "tonico-delivery-v2") contarNovo(); });
+  const irParaCarrinho = () => { location.href = "/delivery#carrinho"; };
+  for (const button of orderButtons) button.onclick = irParaCarrinho;
+  for (const link of document.querySelectorAll('a[href="#meu-pedido"]')) link.addEventListener("click", event => { event.preventDefault(); irParaCarrinho(); });
+} else if (orderButtons.length) {
   const drawer = document.createElement("dialog");
   drawer.className = "order-drawer";
   drawer.setAttribute("aria-labelledby", "order-drawer-title");

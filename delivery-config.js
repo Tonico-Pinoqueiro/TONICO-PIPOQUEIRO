@@ -1,6 +1,10 @@
 // Configuração do Delivery Tonico Pipoqueiro.
 // A chave abaixo é pública (pode ficar no site). Nunca coloque aqui senhas ou chaves secretas.
 window.tonicoDeliveryConfig = {
+  // Loja nova do Delivery (2026): deixe false até aprovar a versão de teste (/delivery-nova).
+  // No dia da troca, mude para true junto com o novo delivery.html.
+  lojaNova: false,
+
   url: "https://dfaihuyhdpfvfnjuvcds.supabase.co",
   publicKey: "sb_publishable_NbAf8LukGSu_2-cL0L1jeA_q12N5Qpe",
 
