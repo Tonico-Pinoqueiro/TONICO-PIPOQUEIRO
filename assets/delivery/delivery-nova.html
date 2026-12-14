@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delivery de Pipoca — versão de teste | Tonico Pipoqueiro</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Versão de teste da nova loja Delivery do Tonico Pipoqueiro.">
+<meta name="theme-color" content="#c8181e">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/assets/tonico-capa-panoramica.webp" as="image" media="(min-width: 641px)">
+<link rel="preload" href="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" as="image" media="(max-width: 640px)">
+<link rel="preload" href="/assets/delivery/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261213c">
+<link rel="stylesheet" href="/seo-analytics.css?v=20261211">
+<script src="/qrcode.js?v=20261210" defer></script>
+<script src="/delivery-config.js?v=20261210" defer></script>
+<script src="/site.js?v=20261210" defer></script>
+<script src="/assets/delivery/delivery-loja.js?v=20261213c" defer></script>
+<script src="/seo-analytics.js?v=20261212" defer></script>
+<script src="/endereco.js?v=20261210c" defer></script>
+</head>
+<body class="dl" data-modo="teste">
+<p class="dl-aviso-teste" role="note"><strong>Versão de teste.</strong> Os pedidos são conferidos pelo servidor, mas não são registrados nem cobrados.</p>
+
+<main class="dl-pagina">
+  <section class="dl-topo dl-cartao" aria-label="Tonico Pipoqueiro Delivery">
+    <picture class="dl-capa">
+      <source media="(max-width: 640px)" srcset="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" width="1115" height="500">
+      <img src="/assets/tonico-capa-panoramica.webp" alt="Tonico Pipoqueiro Delivery, pipoca quentinha em São José dos Campos, com mascote oficial e balde de pipoca." width="1500" height="500" fetchpriority="high">
+    </picture>
+    <div class="dl-topo-corpo">
+      <div class="dl-acoes">
+        <button type="button" class="dl-icone" data-acao="pesquisar" aria-label="Pesquisar produtos" aria-expanded="false" aria-controls="dl-pesquisa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+        </button>
+        <button type="button" class="dl-icone" data-acao="compartilhar" aria-label="Compartilhar a loja">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg>
+        </button>
+      </div>
+      <h1>Tonico Pipoqueiro Delivery</h1>
+      <p class="dl-tradicao">Tradição desde 1977</p>
+      <ul class="dl-info">
+        <li class="dl-status" data-status="carregando"><span class="dl-ponto" aria-hidden="true"></span><span class="dl-status-texto">Carregando…</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-6h4l1 6M13 11l-2-4H8"/></svg><span>Entrega pelo Uber, paga no app</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H7"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg><span>Pedido mínimo: <strong class="dl-minimo">—</strong></span></li>
+      </ul>
+      <p class="dl-horario"></p>
+      <div class="dl-pesquisa" id="dl-pesquisa" hidden>
+        <label class="dl-sr" for="dl-busca">Pesquisar no cardápio</label>
+        <input id="dl-busca" type="search" placeholder="Busque pipoca, combo, refrigerante…" autocomplete="off" enterkeyhint="search">
+      </div>
+    </div>
+  </section>
+
+  <div class="dl-categorias">
+    <button type="button" class="dl-menu-cat" aria-label="Ver todas as categorias" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <nav class="dl-abas" aria-label="Categorias do cardápio"></nav>
+  </div>
+
+  <p class="dl-carregando" role="status">Carregando o cardápio…</p>
+  <div class="dl-erro" role="alert" hidden></div>
+  <div class="dl-secoes"></div>
+  <p class="dl-sem-resultado" role="status" hidden>Nenhum produto encontrado.</p>
+
+  <footer class="dl-rodape">
+    <p><a href="/">Tonico Pipoqueiro</a> · <a href="/acompanhar">Acompanhar pedido</a> · <a href="/clube">Clube Pipoca</a> · <a href="/privacidade">Privacidade</a></p>
+    <p>Av. Cidade Jardim, 681, casa 1 — Jardim Satélite, São José dos Campos/SP · <a href="https://wa.me/5512997546986">WhatsApp (12) 99754-6986</a></p>
+  </footer>
+</main>
+
+<div class="dl-barra" hidden>
+  <button type="button" class="dl-barra-botao" data-acao="ver-carrinho">
+    <span class="dl-barra-qtd"></span>
+    <span class="dl-barra-total"></span>
+    <span class="dl-barra-ver">Ver carrinho</span>
+  </button>
+</div>
+
+<dialog class="dl-folha dl-cat-janela" aria-labelledby="dl-cat-titulo">
+  <div class="dl-cat-cabeca"><h2 id="dl-cat-titulo">Categorias</h2><button type="button" class="dl-cat-fechar" aria-label="Fechar categorias">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <ul class="dl-cat-lista"></ul>
+</dialog>
+
+<dialog class="dl-folha dl-produto" aria-labelledby="dl-produto-nome">
+  <form method="dialog" class="dl-produto-form" novalidate></form>
+</dialog>
+
+<dialog class="dl-folha dl-carrinho" aria-labelledby="dl-carrinho-titulo">
+  <div class="dl-carrinho-conteudo"></div>
+</dialog>
+
+<div class="dl-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
