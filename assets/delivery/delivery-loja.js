@@ -432,10 +432,11 @@
     const estado = linhaExistente
       ? { ...linhaExistente, choices: { ...(linhaExistente.choices || {}) } }
       : { uid: null, product_id: id, quantity: 1, choices: {}, cheese: 0, note: "" };
-    // Pipocas Premium: começa salgada e sem queijo; um destaque já traz a escolha da foto
+    // Pipocas Premium: o cliente escolhe sabor e queijo (nada vem marcado);
+    // só um destaque com foto de um sabor/queijo já abre com essa escolha
     const sabores = p.flavor_ok ? (C.flavors || []) : [];
-    if (!linhaExistente && sabores.length) estado.flavor = SABORES[escolhaInicial?.flavor] ? escolhaInicial.flavor : sabores[0].id;
-    if (!linhaExistente && p.cheese_free_grams != null) estado.with_cheese = typeof escolhaInicial?.with_cheese === "boolean" ? escolhaInicial.with_cheese : false;
+    if (!linhaExistente && sabores.length && SABORES[escolhaInicial?.flavor]) estado.flavor = escolhaInicial.flavor;
+    if (!linhaExistente && p.cheese_free_grams != null && typeof escolhaInicial?.with_cheese === "boolean") estado.with_cheese = escolhaInicial.with_cheese;
     // Grupo com uma única opção disponível (ex.: só a pipoca de caramelo): já vem escolhida
     for (const g of GRUPOS[id] || []) {
       const livres = (OPCOES[g.id] || []).filter(o => P[o.product_id] && P[o.product_id].available);
@@ -459,8 +460,10 @@
       for (const g of [...grupos, ...(sabores.length ? [{ id: "sabor" }] : []), ...(p.cheese_free_grams != null ? [{ id: "queijo" }] : [])]) {
         const selo = $(`[data-selo="${g.id}"]`, formProduto);
         const ok = g.id === "sabor" ? Boolean(SABORES[estado.flavor]) : g.id === "queijo" ? typeof estado.with_cheese === "boolean" : Boolean(estado.choices[g.id]);
-        selo.textContent = ok ? "✓ Escolhido" : "Obrigatório";
-        selo.classList.toggle("dl-ok", ok);
+        // Antes da escolha não aparece nada; depois do clique aparece "Concluído"
+        selo.textContent = "✓ Concluído";
+        selo.classList.add("dl-ok");
+        selo.hidden = !ok;
       }
       if (aceitaQueijo) {
         const inclusos = queijoIncluso(p);
