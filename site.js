@@ -786,6 +786,37 @@ if (phoneVideo && matchMedia("(prefers-reduced-motion: reduce)").matches) {
   phoneVideo.pause();
 }
 
+// Menu hambúrguer (celular): o menu principal abre e fecha pelo botão ☰
+const navPrincipal = document.querySelector(".shop-header .shop-nav");
+if (navPrincipal) {
+  const topo = navPrincipal.closest(".shop-header");
+  if (!navPrincipal.id) navPrincipal.id = "menu-principal";
+  const botaoMenu = document.createElement("button");
+  botaoMenu.type = "button";
+  botaoMenu.className = "menu-hamburguer";
+  botaoMenu.setAttribute("aria-controls", navPrincipal.id);
+  const icone = document.createElement("span");
+  icone.setAttribute("aria-hidden", "true");
+  botaoMenu.append(icone);
+  const marcar = aberto => {
+    topo.classList.toggle("menu-aberto", aberto);
+    botaoMenu.setAttribute("aria-expanded", aberto ? "true" : "false");
+    botaoMenu.setAttribute("aria-label", aberto ? "Fechar menu" : "Abrir menu");
+    icone.textContent = aberto ? "✕" : "☰";
+  };
+  marcar(false);
+  (topo.querySelector(".shop-actions") || topo.querySelector(".shop-tools") || topo).append(botaoMenu);
+  topo.classList.add("tem-menu-hamburguer");
+  botaoMenu.addEventListener("click", () => marcar(!topo.classList.contains("menu-aberto")));
+  navPrincipal.addEventListener("click", evento => { if (evento.target.closest("a")) marcar(false); });
+  document.addEventListener("keydown", evento => {
+    if (evento.key === "Escape" && topo.classList.contains("menu-aberto")) { marcar(false); botaoMenu.focus(); }
+  });
+  document.addEventListener("click", evento => {
+    if (topo.classList.contains("menu-aberto") && !topo.contains(evento.target)) marcar(false);
+  });
+}
+
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("/app-worker.js", { scope: "/" }).catch(() => {});
 }
