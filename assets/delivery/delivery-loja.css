@@ -171,6 +171,15 @@ body.dl { margin: 0; background: var(--dl-fundo); color: var(--dl-texto); font: 
 .dl-foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .dl-foto-pipoca img { object-fit: cover; object-position: 50% 6%; }
 .dl-foto-cena img { object-fit: cover; object-position: 50% 45%; }
+/* Pipocas Premium: fotos de tamanho (3:2) mostradas inteiras, no mesmo laranja da arte */
+.dl-foto-tamanho { background: radial-gradient(90% 90% at 50% 55%, #f9a21a, #f05a06 70%, #e14303); }
+.dl-foto-tamanho img { object-fit: contain; }
+.dl-item .dl-foto-tamanho { width: 141px; margin-left: auto; }
+.dl-produto .dl-foto-tamanho { width: 100%; height: 240px; }
+.dl-secao-nota { margin: -2px 10px 6px; font-size: .92rem; color: var(--dl-suave); }
+.dl-produto-nota { margin: 4px 0 0; font-size: .88rem; color: var(--dl-suave); }
+.dl-opcao.dl-opcao-sem-foto { grid-template-columns: 1fr auto 26px; }
+.dl-foto-vazia { width: 52px; height: 1px; }
 .dl-foto-bebida { background: radial-gradient(120% 120% at 50% 100%, #ffe6bf, #fff7ec 70%); }
 .dl-foto-bebida img { mix-blend-mode: multiply; padding: 4px; }
 .dl-foto-pendente { display: grid; place-items: center; background: repeating-linear-gradient(135deg, #fbe3c8 0 10px, #fdebd8 10px 20px); color: var(--dl-vermelho-escuro); }
@@ -315,6 +324,7 @@ body.dl.dl-com-barra .seo-consent, body.dl.dl-com-barra .tonico-consent { bottom
   .dl-lista { padding: 0 4px; }
   .dl-item { grid-template-columns: 1fr 112px 36px; gap: 10px; padding: 12px 4px 12px 10px; }
   .dl-item .dl-foto { width: 112px; height: 84px; }
+  .dl-item .dl-foto-tamanho { width: 126px; }
   .dl-item-nome { font-size: 1.02rem; }
   .dl-item-desc { font-size: .86rem; }
   .dl-item-preco { font-size: 1.08rem; }
@@ -325,6 +335,8 @@ body.dl.dl-com-barra .seo-consent, body.dl.dl-com-barra .tonico-consent { bottom
   .dl-folha { width: 100%; max-width: 100%; max-height: 92vh; margin: auto 0 0; border-radius: 20px 20px 0 0; }
   .dl-produto .dl-foto { height: 180px; }
   .dl-opcao { grid-template-columns: 46px 1fr auto 24px; padding: 10px 14px; gap: 10px; }
+  .dl-opcao.dl-opcao-sem-foto { grid-template-columns: 1fr auto 24px; }
+  .dl-foto-vazia { width: 46px; }
   .dl-opcao .dl-foto { width: 46px; height: 46px; }
   .dl-grupo-cabeca, .dl-queijo, .dl-obs { padding-left: 14px; padding-right: 14px; }
   .dl-resumo { margin: 12px 14px 14px; }

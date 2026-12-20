@@ -12,6 +12,7 @@
   const CHAVE_ANTIGA = "tonico-delivery-cart";
   const CHAVE_CLIENTE = "tonico-customer";
   const QUEIJO = "adicional-queijo";
+  const FOTO_QUEIJO = "/assets/delivery/queijo-frito.webp"; // cubinhos de queijo frito da arte aprovada
   // Lido já no início: o endereco.js limpa o "#" da barra de endereço logo depois
   const ABRIR_CARRINHO = location.hash === "#carrinho";
 
@@ -55,6 +56,7 @@
   const OPCOES = {};
   const FIXOS = {};
   const CATEGORIAS = {};
+  const SABORES = {};
   let carrinho = lerCarrinho();
   let pedidoEmAndamento = null;
 
@@ -83,7 +85,8 @@
 
   function indexar(catalogo) {
     C = catalogo;
-    for (const objeto of [P, GRUPOS, OPCOES, FIXOS, CATEGORIAS]) for (const chave of Object.keys(objeto)) delete objeto[chave];
+    for (const objeto of [P, GRUPOS, OPCOES, FIXOS, CATEGORIAS, SABORES]) for (const chave of Object.keys(objeto)) delete objeto[chave];
+    for (const f of C.flavors || []) SABORES[f.id] = f;
     for (const c of C.categories) CATEGORIAS[c.id] = c;
     for (const p of C.products) P[p.id] = p;
     for (const g of C.groups) (GRUPOS[g.combo_id] ||= []).push(g);
@@ -120,6 +123,9 @@
       }
       r.economia = r.pendentes.length ? 0 : Math.max(r.avulso - r.unit, 0);
     }
+    // Pipocas Premium: sabor e "com/sem queijo" são obrigatórios e não mudam o preço
+    if (p.flavor_ok && !SABORES[linha.flavor]) { r.pendentes.push({ id: "sabor", title: "Escolha o sabor" }); r.valido = false; r.motivo ||= "Escolha o sabor"; }
+    if (p.cheese_free_grams != null && typeof linha.with_cheese !== "boolean") { r.pendentes.push({ id: "queijo", title: "Escolha com ou sem queijo" }); r.valido = false; r.motivo ||= "Escolha com ou sem queijo"; }
     const n = Number(linha.cheese || 0);
     if (n > 0) {
       const q = P[QUEIJO];
@@ -130,6 +136,13 @@
     if (linha.quantity > (p.max_qty || 20)) { r.valido = false; r.motivo = "Quantidade acima do disponível"; }
     r.total = r.unit * linha.quantity;
     return r;
+  }
+  function escolhasPipoca(linha) {
+    const p = P[linha.product_id];
+    const partes = [];
+    if (p?.flavor_ok && SABORES[linha.flavor]) partes.push(SABORES[linha.flavor].name);
+    if (p && p.cheese_free_grams != null && typeof linha.with_cheese === "boolean") partes.push(linha.with_cheese ? "Com queijo frito — " + p.cheese_free_grams + " g (incluso)" : "Sem queijo");
+    return partes;
   }
   function totais() {
     let subtotal = 0, economia = 0, invalidos = 0, itens = 0;
@@ -152,7 +165,7 @@
       return {
         item_id: l.product_id, item_name: p ? p.display : l.product_id, item_brand: "Tonico Pipoqueiro",
         item_category: p ? CATEGORIAS[p.category_id]?.name : undefined,
-        item_variant: r.escolhas.map(e => e.produto.display).join(" + ") || undefined,
+        item_variant: [...r.escolhas.map(e => e.produto.display), ...escolhasPipoca(l)].join(" + ") || undefined,
         price: r.unit / 100, quantity: l.quantity,
       };
     });
@@ -163,7 +176,7 @@
   // ---------- Fotos ----------
   function foto(p, extra = "") {
     if (!p) return el("span", { class: "dl-foto dl-foto-pendente" + extra }, el("span", { text: "Foto em breve" }));
-    const tipo = p.category_id === "bebidas" ? " dl-foto-bebida" : p.id.startsWith("pipoca-") ? " dl-foto-pipoca" : " dl-foto-cena";
+    const tipo = p.category_id === "bebidas" ? " dl-foto-bebida" : p.flavor_ok ? " dl-foto-tamanho" : p.id.startsWith("pipoca-") ? " dl-foto-pipoca" : " dl-foto-cena";
     if (p.image) {
       return el("span", { class: "dl-foto" + tipo + extra }, el("img", { src: p.image, alt: p.display, loading: "lazy", decoding: "async" }));
     }
@@ -262,15 +275,22 @@
   function montarSecoes() {
     const area = $(".dl-secoes");
     area.replaceChildren();
-    const destaques = C.highlights.map(id => P[id]).filter(Boolean);
-    if (destaques.length) {
-      const s = secao("destaques", "", "fogo", el("div", { class: "dl-destaques" }, destaques.map(p =>
-        el("button", { type: "button", class: "dl-destaque", dataset: { id: p.id, busca: textoBusca(p) }, disabled: !p.available,
-          "aria-label": p.display + ", " + (p.price_prefix ? p.price_prefix + " " : "") + brl(centavos(p.price)), onclick: () => abrirProduto(p.id) },
-          foto(p),
+    // Destaques: com sabor/queijo já escolhidos (C.featured) ou, no modo "Mais pedidos", só o produto
+    const vitrine = (C.featured && C.featured.length ? C.featured : C.highlights.map(id => ({ product_id: id })))
+      .map(f => ({ f, p: P[f.product_id] })).filter(x => x.p);
+    if (vitrine.length) {
+      const s = secao("destaques", "", "fogo", el("div", { class: "dl-destaques" }, vitrine.map(({ f, p }) => {
+        const nome = f.title || p.display;
+        // a foto do destaque é a que o site já usava (sem o formato das fotos de tamanho)
+        const imagem = f.image ? { ...p, image: f.image, display: nome, flavor_ok: false } : p;
+        const escolha = f.flavor || typeof f.with_cheese === "boolean" ? { flavor: f.flavor || undefined, with_cheese: typeof f.with_cheese === "boolean" ? f.with_cheese : undefined } : null;
+        return el("button", { type: "button", class: "dl-destaque", dataset: { id: p.id, destaque: f.id || p.id, busca: textoBusca(p) + " " + normalizar(nome) }, disabled: !p.available,
+          "aria-label": nome + ", " + (p.price_prefix ? p.price_prefix + " " : "") + brl(centavos(p.price)), onclick: () => abrirProduto(p.id, null, escolha) },
+          foto(imagem),
           el("span", { class: "dl-destaque-texto" },
-            el("span", { class: "dl-destaque-nome", text: p.display }),
-            el("span", { class: "dl-destaque-preco" }, p.price_prefix ? el("small", { text: p.price_prefix }) : null, brl(centavos(p.price))))))));
+            el("span", { class: "dl-destaque-nome", text: nome }),
+            el("span", { class: "dl-destaque-preco" }, p.price_prefix ? el("small", { text: p.price_prefix }) : null, brl(centavos(p.price)))));
+      })));
       $("h2", s).append(C.settings.highlight_title);
       area.append(s);
     }
@@ -281,6 +301,7 @@
       const lista = el("ul", { class: "dl-lista" + (compacta ? " dl-lista-compacta" : "") }, produtos.map(compacta ? itemCompacto : itemLista));
       const s = secao(c.id, c.name, c.icon === "presente" ? "presente" : c.icon === "copo" ? "copo" : c.icon === "mais" ? "mais" : c.icon === "algodao" ? "algodao" : "pipoca", lista);
       $("h2", s).append(c.name);
+      if (c.description) $("h2", s).after(el("p", { class: "dl-secao-nota", text: c.description }));
       area.append(s);
     }
   }
@@ -405,12 +426,16 @@
     return el("div", { class: "dl-qtd", role: "group", "aria-label": rotulo }, menos, saida, mais);
   }
 
-  function abrirProduto(id, linhaExistente = null) {
+  function abrirProduto(id, linhaExistente = null, escolhaInicial = null) {
     const p = P[id];
     if (!p || !p.available) return;
     const estado = linhaExistente
       ? { ...linhaExistente, choices: { ...(linhaExistente.choices || {}) } }
       : { uid: null, product_id: id, quantity: 1, choices: {}, cheese: 0, note: "" };
+    // Pipocas Premium: começa salgada e sem queijo; um destaque já traz a escolha da foto
+    const sabores = p.flavor_ok ? (C.flavors || []) : [];
+    if (!linhaExistente && sabores.length) estado.flavor = SABORES[escolhaInicial?.flavor] ? escolhaInicial.flavor : sabores[0].id;
+    if (!linhaExistente && p.cheese_free_grams != null) estado.with_cheese = typeof escolhaInicial?.with_cheese === "boolean" ? escolhaInicial.with_cheese : false;
     // Grupo com uma única opção disponível (ex.: só a pipoca de caramelo): já vem escolhida
     for (const g of GRUPOS[id] || []) {
       const livres = (OPCOES[g.id] || []).filter(o => P[o.product_id] && P[o.product_id].available);
@@ -431,9 +456,9 @@
       const r = calcular(estado);
       $(".dl-botao-total", botao).textContent = brl(r.unit * estado.quantity);
       // Selo "Obrigatório" vira "✓" quando o grupo foi escolhido
-      for (const g of grupos) {
+      for (const g of [...grupos, ...(sabores.length ? [{ id: "sabor" }] : []), ...(p.cheese_free_grams != null ? [{ id: "queijo" }] : [])]) {
         const selo = $(`[data-selo="${g.id}"]`, formProduto);
-        const ok = Boolean(estado.choices[g.id]);
+        const ok = g.id === "sabor" ? Boolean(SABORES[estado.flavor]) : g.id === "queijo" ? typeof estado.with_cheese === "boolean" : Boolean(estado.choices[g.id]);
         selo.textContent = ok ? "✓ Escolhido" : "Obrigatório";
         selo.classList.toggle("dl-ok", ok);
       }
@@ -491,6 +516,25 @@
         }));
     });
 
+    // Sabor e queijo frito incluso (Pipocas Premium): mesmo preço em todas as escolhas
+    const grupoEscolha = (id, titulo, opcoes) => el("fieldset", { class: "dl-grupo", dataset: { grupo: id } },
+      el("legend", { class: "dl-sr", text: titulo }),
+      el("div", { class: "dl-grupo-cabeca" },
+        el("div", {}, el("strong", { text: titulo }), el("small", { text: "Escolha 1 opção · mesmo preço" })),
+        el("span", { class: "dl-obrigatorio", dataset: { selo: id }, text: "Obrigatório" })),
+      opcoes);
+    const opcaoSimples = (nome, valor, marcado, rotulo, texto, aoEscolher, imagem) => el("label", { class: "dl-opcao" + (imagem === undefined ? " dl-opcao-sem-foto" : "") },
+      imagem ? el("span", { class: "dl-foto dl-foto-cena" }, el("img", { src: imagem, alt: "", loading: "lazy" })) : imagem === null ? el("span", { class: "dl-foto-vazia", "aria-hidden": "true" }) : null,
+      el("span", {}, el("span", { class: "dl-opcao-nome", text: rotulo }), texto ? el("span", { class: "dl-opcao-avulso", text: texto }) : null),
+      el("span", { class: "dl-opcao-valor", text: "Incluso" }),
+      el("input", { type: "radio", name: nome, value: valor, checked: marcado, onchange: () => { aoEscolher(); erro.textContent = ""; atualizar(); } }));
+    const saborEl = sabores.length ? grupoEscolha("sabor", "Escolha o sabor", sabores.map(f =>
+      opcaoSimples("sabor", f.id, estado.flavor === f.id, f.name, "", () => { estado.flavor = f.id; }))) : null;
+    const queijoInclusoEl = p.cheese_free_grams != null ? grupoEscolha("queijo", "Deseja queijo frito?", [
+      opcaoSimples("queijo", "nao", estado.with_cheese === false, "Sem queijo", "", () => { estado.with_cheese = false; }, null),
+      opcaoSimples("queijo", "sim", estado.with_cheese === true, "Com queijo frito — " + p.cheese_free_grams + " g",
+        "Cubinhos de queijo frito, dourados e crocantes.", () => { estado.with_cheese = true; }, FOTO_QUEIJO)]) : null;
+
     const queijoEl = aceitaQueijo ? el("fieldset", { class: "dl-grupo" },
       el("legend", { class: "dl-sr", text: "Adicional de queijo" }),
       el("div", { class: "dl-grupo-cabeca" },
@@ -511,8 +555,9 @@
         el("div", { class: "dl-produto-cabeca" },
           el("h2", { id: "dl-produto-nome", text: p.display }),
           p.description ? el("p", { class: "dl-item-desc", text: p.description }) : null,
-          el("p", { class: "dl-item-preco" }, p.kind === "combo" ? el("small", { text: p.price_prefix ? "Valor do combo: a partir de" : "Valor do combo:" }) : p.price_prefix ? el("small", { text: p.price_prefix }) : null, brl(centavos(p.price)))),
-        gruposEl, queijoEl,
+          el("p", { class: "dl-item-preco" }, p.kind === "combo" ? el("small", { text: p.price_prefix ? "Valor do combo: a partir de" : "Valor do combo:" }) : p.price_prefix ? el("small", { text: p.price_prefix }) : null, brl(centavos(p.price))),
+          sabores.length ? el("p", { class: "dl-produto-nota", text: "Mesmo preço em todos os sabores, com ou sem queijo." }) : null),
+        gruposEl, saborEl, queijoInclusoEl, queijoEl,
         el("div", { class: "dl-obs" }, el("label", { for: "dl-obs", text: "Alguma observação?" }), obs),
         resumo),
       erro,
@@ -531,6 +576,8 @@
       }
       if (!r.valido) { erro.textContent = r.motivo; return; }
       const linha = { uid: estado.uid || cryptoId(), product_id: p.id, quantity: estado.quantity, choices: { ...estado.choices }, cheese: estado.cheese || 0, note: (estado.note || "").trim().slice(0, 140) };
+      if (p.flavor_ok) linha.flavor = estado.flavor;
+      if (p.cheese_free_grams != null) linha.with_cheese = estado.with_cheese;
       if (linhaExistente) {
         const i = carrinho.findIndex(l => l.uid === linhaExistente.uid);
         if (i >= 0) carrinho[i] = linha; else carrinho.push(linha);
@@ -548,7 +595,8 @@
     if (!dialogoProduto.open) dialogoProduto.showModal();
     $(".dl-folha-rolagem", formProduto).scrollTop = 0;
   }
-  const chaveLinha = l => [l.product_id, JSON.stringify(Object.entries(l.choices || {}).sort()), l.cheese || 0, (l.note || "").trim()].join("|");
+  // Só junta linhas com a mesma personalização (tamanho, sabor, queijo, adicionais e observação)
+  const chaveLinha = l => [l.product_id, JSON.stringify(Object.entries(l.choices || {}).sort()), l.flavor || "", String(l.with_cheese ?? ""), l.cheese || 0, (l.note || "").trim()].join("|");
   const cryptoId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
   // ---------- Barra inferior ----------
@@ -589,6 +637,7 @@
       const detalhes = [];
       if (p) for (const f of FIXOS[p.id] || []) if (P[f.product_id]) detalhes.push((f.quantity > 1 ? f.quantity + " × " : "") + P[f.product_id].display);
       for (const e of r.escolhas) detalhes.push(e.produto.display + (e.acrescimo ? " (+ " + brl(e.acrescimo) + ")" : ""));
+      detalhes.push(...escolhasPipoca(linha));
       if (linha.cheese) detalhes.push(linha.cheese + " adicional de queijo (" + linha.cheese * Number(C.settings.cheese_grams) + " g): + " + brl(r.queijo));
       if (linha.note) detalhes.push("Obs.: " + linha.note);
       if (r.economia > 0) detalhes.push("Economia do combo: " + brl(r.economia * linha.quantity));
@@ -610,6 +659,8 @@
     for (const b of C.products.filter(x => x.category_id === "bebidas" && x.available && x.size === "350 ml" && !noCarrinho.has(x.id)).slice(0, 3)) sugestoes.push({ p: b, acao: () => abrirProduto(b.id) });
     const compativel = carrinho.find(l => P[l.product_id]?.cheese_ok && !l.cheese && calcular(l).valido);
     if (compativel && P[QUEIJO]?.available) sugestoes.push({ p: P[QUEIJO], rotulo: "Queijo extra em " + P[compativel.product_id].display, acao: () => { dialogoCarrinho.close(); abrirProduto(compativel.product_id, compativel); } });
+    // O queijo adicional (100 g) é um produto à parte: sugerido quando há Pipoca Premium no carrinho
+    else if (P[QUEIJO]?.available && !noCarrinho.has(QUEIJO) && carrinho.some(l => P[l.product_id]?.flavor_ok)) sugestoes.push({ p: P[QUEIJO], acao: () => abrirProduto(QUEIJO) });
 
     const alertas = [];
     if (antigos.length) {
@@ -715,7 +766,12 @@
     if (problema) { erro.scrollIntoView({ block: "nearest" }); return; }
 
     const total = totais().subtotal;
-    const linhas = carrinho.map(l => ({ product_id: l.product_id, quantity: l.quantity, choices: l.choices || {}, cheese: l.cheese || 0, note: l.note || "" }));
+    const linhas = carrinho.map(l => {
+      const linha = { product_id: l.product_id, quantity: l.quantity, choices: l.choices || {}, cheese: l.cheese || 0, note: l.note || "" };
+      if (l.flavor) linha.flavor = l.flavor;
+      if (typeof l.with_cheese === "boolean") linha.with_cheese = l.with_cheese;
+      return linha;
+    });
     // O mesmo identificador é reenviado se a conexão cair, para não duplicar o pedido
     const assinatura = JSON.stringify([pedido, linhas]);
     if (!pedidoEmAndamento || pedidoEmAndamento.assinatura !== assinatura) pedidoEmAndamento = { id: cryptoId(), assinatura };
@@ -751,7 +807,7 @@
     return "• " + l.quantity + " × " + l.name + (l.note ? " (" + l.note + ")" : "") + " — " + brl(centavos(l.line_total ?? l.price * l.quantity));
   }
   function linkWhatsapp(pedido, r) {
-    const linhas = r ? r.lines.map(linhaTexto) : carrinho.map(l => "• " + l.quantity + " × " + (P[l.product_id]?.display || l.product_id));
+    const linhas = r ? r.lines.map(linhaTexto) : carrinho.map(l => "• " + l.quantity + " × " + (P[l.product_id]?.display || l.product_id) + (escolhasPipoca(l).length ? " (" + escolhasPipoca(l).join("; ") + ")" : ""));
     const partes = ["🍿 *" + (r ? "Novo pedido " + r.code : "Pedido") + "* — Delivery Tonico Pipoqueiro", "", "*Itens:*", ...linhas, ""];
     if (r) partes.push("*Total dos produtos: " + brl(centavos(r.total)) + "*", "");
     partes.push("*Nome:* " + pedido.name, "*WhatsApp:* " + formatPhone(pedido.phone), "*Receber:* " + pedido.mode);
