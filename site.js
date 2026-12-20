@@ -869,6 +869,23 @@ if (trackPage) {
         paid.textContent = "✓ Pagamento confirmado (" + order.payment + ")";
         pay.replaceChildren(paid);
       } else pay.replaceChildren();
+      // Cupom fiscal digital: estrutura pronta, escondida até o pedido trazer o link (integração fiscal futura)
+      let cupom = view.querySelector(".track-cupom");
+      if (!cupom) {
+        cupom = document.createElement("p");
+        cupom.className = "track-cupom";
+        view.querySelector(".track-total").after(cupom);
+      }
+      const linkCupom = typeof order.receipt_url === "string" && /^https:\/\//.test(order.receipt_url) ? order.receipt_url : "";
+      cupom.hidden = !linkCupom;
+      if (linkCupom) {
+        const a = document.createElement("a");
+        a.href = linkCupom;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "Ver cupom fiscal digital";
+        cupom.replaceChildren(a);
+      } else cupom.replaceChildren();
       const uber = view.querySelector(".track-uber");
       if (order.status === "pronto" && order.mode === "Entrega") {
         if (!uber.firstChild) {
