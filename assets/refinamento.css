@@ -90,3 +90,35 @@ main.section > h2 { font-size: clamp(1.3rem, 2vw, 1.6rem); }
 body.dl-com-barra .rodape { padding-bottom: 88px; }
 body.dl .rodape { font-family: "PT Sans", system-ui, sans-serif; }
 .fale-conosco + .rodape { border-top: 1px solid rgba(255, 255, 255, .14); }
+
+/* ---------- Clientes e parceiros (página inicial, antes do rodapé) ---------- */
+.parceiros { background: #fff; padding: clamp(2.75rem, 5vw, 4.25rem) 0; }
+.parceiros-cabeca { text-align: center; width: min(1180px, 100% - 3rem); margin: 0 auto clamp(1.75rem, 3vw, 2.5rem); }
+.tonico .parceiros h2 { color: var(--tp-azul); font-size: clamp(1.5rem, 2.5vw, 2.15rem); margin: 0; }
+.parceiros-detalhe { display: block; width: 64px; height: 4px; margin: .85rem auto; border-radius: 999px; background: var(--tp-dourado); }
+.parceiros-cabeca p { margin: 0; color: #4a5a80; font-size: clamp(1rem, 1.3vw, 1.1rem); }
+.parceiros-grade { list-style: none; margin: 0 auto; padding: 0; width: min(1180px, 100% - 3rem); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(.75rem, 1.4vw, 1.1rem); }
+/* sem quadro: só o logotipo, sobre o fundo branco da seção */
+.parceiros-grade li { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
+/* o logotipo inteiro sempre cabe no cartão: sem cortes e sem deformar */
+.parceiros-grade img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; display: block; }
+@media (max-width: 1023px) { .parceiros-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 599px) { .parceiros-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(1180px, 100% - 2rem); } }
+
+/* Celular: uma fila só, passando sozinha para o lado (loop contínuo) */
+.parceiros-copia, .parceiros-pausar { display: none; }
+@media (max-width: 599px) {
+  .parceiros-trilho { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .parceiros-grade { display: flex; width: max-content; gap: 0; animation: parceiros-rolar 60s linear infinite; }
+  .parceiros-grade li { flex: 0 0 140px; margin-right: 12px; }
+  .parceiros-grade .parceiros-copia { display: block; }
+  .parceiros-grade:active, .parceiros.pausado .parceiros-grade { animation-play-state: paused; }
+  .parceiros-pausar { display: block; margin: 1rem auto 0; border: 1px solid #c9d3e6; background: #fff; color: var(--tp-azul); border-radius: 999px; padding: .4rem 1.1rem; font: inherit; font-weight: 700; font-size: .85rem; cursor: pointer; }
+}
+@keyframes parceiros-rolar { to { transform: translateX(-50%); } }
+@media (max-width: 599px) and (prefers-reduced-motion: reduce) {
+  /* quem pede menos movimento: sem animação, a fila desliza com o dedo */
+  .parceiros-trilho { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+  .parceiros-grade { animation: none; padding: 0 1rem; }
+  .parceiros-grade .parceiros-copia, .parceiros-pausar { display: none; }
+}
