@@ -48,7 +48,7 @@ main.section > h2 { font-size: clamp(1.3rem, 2vw, 1.6rem); }
 
 /* ---------- Fale Conosco (página inicial) ---------- */
 .fale-conosco { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
-.fale-chamada { margin: 0 0 .4rem; color: var(--tp-vinho); font-weight: 850; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
+.fale-chamada { margin: 0 0 .4rem; color: var(--tp-dourado); font-weight: 850; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
 .fale-texto p { max-width: 52ch; line-height: 1.6; }
 .fale-botoes { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; margin-top: 1.25rem; }
 .fale-link { font-weight: 800; color: var(--tp-azul); text-underline-offset: .25em; }
@@ -121,4 +121,52 @@ body.dl .rodape { font-family: "PT Sans", system-ui, sans-serif; }
   .parceiros-trilho { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
   .parceiros-grade { animation: none; padding: 0 1rem; }
   .parceiros-grade .parceiros-copia, .parceiros-pausar { display: none; }
+}
+
+/* ---------- Fale Conosco: formulário que abre o WhatsApp ---------- */
+.fale-form { background: #fff; color: var(--tp-azul); border-radius: 14px; border-top: 4px solid var(--tp-dourado); padding: clamp(1.25rem, 2.5vw, 1.75rem); display: grid; gap: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.fale-form-titulo { margin: 0; font-weight: 850; font-size: 1.2rem; color: var(--tp-azul); }
+.fale-form .campo { display: grid; gap: .35rem; }
+.fale-form label { font-weight: 750; font-size: .95rem; color: var(--tp-azul); }
+.fale-form input { border-radius: 8px; border: 1px solid #c9d3e6; padding: .75rem .85rem; font: inherit; font-size: 1rem; width: 100%; box-sizing: border-box; background: #fff; color: var(--tp-azul); }
+.fale-form input:focus-visible { outline: 3px solid var(--tp-dourado); outline-offset: 1px; border-color: var(--tp-azul); }
+.fale-form .fale-enviar { text-align: center; justify-self: stretch; }
+.fale-erro { margin: 0; color: var(--tp-vinho); font-weight: 750; }
+.fale-nota { margin: 0; font-size: .85rem; color: #5a6a8c; }
+
+/* =====================================================================
+   Ajustes de 20/12 (tarde): sem botões "Pausar", Natal inteiro na tela,
+   foto antes do texto no celular e menu hambúrguer (☰) no celular
+   ===================================================================== */
+/* Sem botões de pausa (a faixa e o banner continuam parando quando o mouse
+   ou o dedo está em cima, e ficam parados para quem pede menos movimento) */
+.banner-play, .event-ticker-toggle, .parceiros-pausar { display: none !important; }
+
+/* Banner de Natal: a arte inteira, sem cortar e sem sobrar faixa vazia */
+.banner-carousel .banner-panel.banner-natal { min-height: 0; }
+.banner-carousel .banner-panel.banner-natal .natal-full-cover {
+  aspect-ratio: 2048 / 768; height: auto; max-height: none; object-fit: contain;
+  width: min(100%, calc(min(68vh, 620px) * 2048 / 768)); margin: 0 auto; display: block;
+}
+.banner-carousel .natal-cover-actions { padding: .7rem 1rem .85rem; }
+
+/* Fale Conosco: orientação do campo Assunto */
+.fale-dica { margin: 0; font-size: .88rem; color: #5a6a8c; line-height: 1.4; }
+.fale-form textarea { border-radius: 8px; border: 1px solid #c9d3e6; padding: .75rem .85rem; font: inherit; font-size: 1rem; width: 100%; box-sizing: border-box; background: #fff; color: var(--tp-azul); resize: vertical; min-height: 6.5rem; line-height: 1.45; }
+.fale-form textarea:focus-visible { outline: 3px solid var(--tp-dourado); outline-offset: 1px; border-color: var(--tp-azul); }
+
+.menu-hamburguer { display: none; }
+@media (max-width: 720px) {
+  /* banner principal: a foto vem primeiro, o texto embaixo */
+  .banner-carousel .banner-panel:not(.banner-natal) .banner-photo { order: -1; }
+  .banner-carousel .banner-panel:not(.banner-natal) .banner-copy { padding: 1.4rem 1.25rem 1.6rem; }
+  .banner-carousel .natal-cover-actions .ticket { font-size: .95rem; padding: .7rem 1.1rem; }
+
+  /* menu hambúrguer */
+  .tem-menu-hamburguer .shop-actions { display: flex; align-items: center; gap: .5rem; }
+  .tem-menu-hamburguer .menu-hamburguer { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border: 2px solid var(--tp-azul); border-radius: 10px; background: #fff; color: var(--tp-azul); font-size: 1.35rem; line-height: 1; cursor: pointer; padding: 0; }
+  .tem-menu-hamburguer .menu-hamburguer:focus-visible { outline: 3px solid var(--tp-dourado); outline-offset: 2px; }
+  .tem-menu-hamburguer .shop-nav { display: none; }
+  .tem-menu-hamburguer.menu-aberto .shop-nav { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; overflow: visible; gap: .1rem; padding: .5rem .75rem .9rem; border-top: 1px solid #e6edf9; }
+  .tem-menu-hamburguer.menu-aberto .shop-nav a { padding: .8rem .8rem; font-size: 1.05rem; border-radius: 8px; white-space: normal; }
 }
