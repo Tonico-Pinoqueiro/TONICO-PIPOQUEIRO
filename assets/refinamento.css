@@ -1,0 +1,92 @@
+/* =====================================================================
+   Tonico Pipoqueiro — refinamento visual e institucional (20/12/2026)
+   Carregado DEPOIS do CSS original: só ajusta tamanhos, espaçamentos,
+   menu, formulários e o rodapé global. Cores oficiais preservadas.
+   ===================================================================== */
+:root { --tp-azul: #071441; --tp-dourado: #ffab32; --tp-vermelho: #d9161c; --tp-vinho: #bc1419; --tp-texto-claro: #d9e1f2; }
+
+/* ---------- Títulos: hierarquia mais profissional ---------- */
+.tonico h1 { font-size: clamp(1.85rem, 3.4vw, 3rem); line-height: 1.08; letter-spacing: -.02em; }
+.tonico h2 { font-size: clamp(1.5rem, 2.5vw, 2.25rem); line-height: 1.12; letter-spacing: -.015em; }
+.tonico .banner-copy h1, .tonico .banner-copy h2 { font-size: clamp(1.9rem, 3.3vw, 3.2rem); line-height: 1.06; }
+.tonico .scroll-scrub h1, .tonico .scroll-scrub h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); }
+.event-type h3 { font-size: clamp(1.1rem, 1.5vw, 1.35rem); line-height: 1.15; letter-spacing: -.01em; }
+.delivery-head { padding: clamp(2rem, 4vw, 3rem) 6vw clamp(1.5rem, 3vw, 2.25rem); }
+.delivery-head h1 { max-width: 24ch; }
+.delivery-head p { max-width: 62ch; font-size: clamp(1rem, 1.3vw, 1.12rem); line-height: 1.55; }
+.delivery-head .ticket { margin-top: .75rem; }
+.section > div > p, .rental-info p { line-height: 1.6; }
+
+/* Página de privacidade (estilo próprio): título no mesmo padrão das outras páginas */
+main.section > h1 { font-size: clamp(1.85rem, 3.4vw, 2.6rem); line-height: 1.1; margin: .6rem 0 1rem; }
+main.section > h2 { font-size: clamp(1.3rem, 2vw, 1.6rem); }
+
+/* ---------- Botões padronizados ---------- */
+.ticket { border-radius: 8px; padding: .85rem 1.4rem; font-size: 1rem; line-height: 1.2; box-shadow: 3px 3px 0 var(--tp-vermelho); }
+
+/* ---------- Menu principal ---------- */
+.shop-nav { gap: .35rem clamp(.75rem, 2vw, 2.25rem); padding: .7rem 1rem; align-items: center; }
+.shop-nav a { white-space: nowrap; padding: .3rem .55rem; border-radius: 6px; font-size: .98rem; }
+@media (max-width: 1080px) {
+  /* tablet e celular: uma linha que desliza para o lado, sem quebrar em várias linhas */
+  .shop-nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; padding: .55rem .75rem; }
+  .shop-nav::-webkit-scrollbar { display: none; }
+  .shop-nav a { scroll-snap-align: start; font-size: .92rem; }
+}
+
+/* ---------- Festas e Eventos: 8 categorias ---------- */
+.event-types-8 .event-type { padding: 0; overflow: hidden; }
+.event-types-8 .event-photo { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; display: block; }
+.event-types-8 .event-copy { padding: 1rem 1.1rem 1.2rem; display: flex; flex-direction: column; flex: 1; }
+.event-types-8 .event-copy p { font-size: .96rem; line-height: 1.5; }
+
+/* ---------- Formulário de orçamento ---------- */
+.orcamento-form .campo label, .orcamento-form legend { font-weight: 750; font-size: .95rem; }
+.orcamento-form input, .orcamento-form select, .orcamento-form textarea { border-radius: 8px; border: 1px solid #c9d3e6; padding: .7rem .8rem; font: inherit; width: 100%; box-sizing: border-box; background: #fff; }
+.orcamento-form input:focus-visible, .orcamento-form select:focus-visible, .orcamento-form textarea:focus-visible { outline: 3px solid var(--tp-dourado); outline-offset: 1px; border-color: var(--tp-azul); }
+.orcamento-form .orcamento-enviar { text-align: center; }
+
+/* ---------- Fale Conosco (página inicial) ---------- */
+.fale-conosco { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+.fale-chamada { margin: 0 0 .4rem; color: var(--tp-vinho); font-weight: 850; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
+.fale-texto p { max-width: 52ch; line-height: 1.6; }
+.fale-botoes { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; margin-top: 1.25rem; }
+.fale-link { font-weight: 800; color: var(--tp-azul); text-underline-offset: .25em; }
+.fale-canais { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.fale-canais li { color: var(--tp-azul); background: #fff; border: 1px solid #dde5f3; border-left: 4px solid var(--tp-dourado); border-radius: 10px; padding: .9rem 1.1rem; display: grid; gap: .25rem; }
+.fale-canais strong { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: #5a6a8c; }
+.fale-canais a { color: var(--tp-azul); font-weight: 750; }
+.fale-canais address { font-style: normal; line-height: 1.5; color: var(--tp-azul); }
+.fale-canais span { color: #4a5a80; font-size: .92rem; }
+@media (max-width: 820px) { .fale-conosco { grid-template-columns: 1fr; } }
+
+/* ---------- Rodapé institucional global ---------- */
+.rodape { background: var(--tp-azul); color: var(--tp-texto-claro); font-size: .95rem; line-height: 1.55; padding: clamp(2.5rem, 5vw, 3.5rem) 0 0; margin-top: 0; }
+.rodape a { color: #fff; text-decoration: none; }
+.rodape a:hover, .rodape a:focus-visible { color: var(--tp-dourado); text-decoration: underline; text-underline-offset: .2em; }
+.rodape a:focus-visible { outline: 2px solid var(--tp-dourado); outline-offset: 2px; border-radius: 2px; }
+.rodape-colunas, .rodape-base { width: min(1180px, 100% - 3rem); margin: 0 auto; box-sizing: border-box; }
+.rodape-colunas { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.2fr; gap: 2rem clamp(1.5rem, 3vw, 3rem); padding-bottom: 2.25rem; }
+.rodape-col { min-width: 0; }
+.rodape-titulo { margin: 0 0 .85rem; color: var(--tp-dourado); font-weight: 800; font-size: .82rem; text-transform: uppercase; letter-spacing: .1em; }
+.rodape ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.rodape address { font-style: normal; margin: 0 0 .85rem; color: var(--tp-texto-claro); }
+.rodape-logo { display: inline-block; background: #fff; border-radius: 10px; padding: .45rem .7rem; line-height: 0; }
+.rodape-logo img { width: 130px; height: auto; }
+.rodape-marca p { margin: .9rem 0; max-width: 30ch; color: var(--tp-texto-claro); }
+.rodape-redes { display: flex; gap: .6rem; }
+.rodape-redes a { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); }
+.rodape-redes a:hover, .rodape-redes a:focus-visible { background: var(--tp-dourado); color: var(--tp-azul); border-color: var(--tp-dourado); text-decoration: none; }
+.rodape-base { border-top: 1px solid rgba(255, 255, 255, .16); padding: 1.1rem 0 1.4rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 2rem; font-size: .86rem; color: #b8c3dc; }
+.rodape-base p { margin: 0; }
+.rodape-base ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.rodape-base a { color: #d9e1f2; }
+@media (max-width: 980px) { .rodape-colunas { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) {
+  .rodape-colunas { grid-template-columns: 1fr; gap: 1.75rem; }
+  .rodape-base { flex-direction: column; align-items: flex-start; }
+}
+/* Delivery: a barra da sacola fica fixa embaixo; o rodapé ganha espaço para não ficar escondido */
+body.dl-com-barra .rodape { padding-bottom: 88px; }
+body.dl .rodape { font-family: "PT Sans", system-ui, sans-serif; }
+.fale-conosco + .rodape { border-top: 1px solid rgba(255, 255, 255, .14); }
