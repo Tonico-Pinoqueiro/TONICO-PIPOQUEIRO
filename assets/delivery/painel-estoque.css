@@ -1,0 +1,34 @@
+/* Painel do Tonico – Clube Pipoca — Estoque, compras e ficha técnica (só no painel) */
+.admin-estoque .est-ok { color: #1d6b38; font-weight: 700; }
+.admin-estoque .adm-erro, .admin-estoque .adm-pendente { font-weight: 700; }
+.admin-estoque .adm-pendente { color: #7a4f00; }
+.est-alertas { margin: 6px 0; padding-left: 1.2rem; display: grid; gap: 4px; }
+.est-rolagem { overflow-x: auto; margin: 8px 0 14px; }
+.est-rolagem:focus-visible { outline: 3px solid #071441; outline-offset: 2px; }
+.est-tabela caption, .est-ficha caption { text-align: left; font-weight: 800; padding: 6px 0; }
+.est-tabela { min-width: 760px; }
+.est-tabela th[scope="row"], .est-ficha th[scope="row"] { font-weight: 700; }
+.est-tabela th[scope="row"] small { display: block; font-weight: 500; color: #5d4a3a; }
+.est-tabela input, .est-ficha input, .est-linha input, .est-linha select, .est-ficha select, .est-sub select, .est-sub input {
+  font: inherit; width: 100%; min-width: 84px; min-height: 40px; padding: 6px 9px; border: 1px solid #b9a89a; border-radius: 8px; background: #fff; box-sizing: border-box; }
+.est-tabela input, .est-ficha input { text-align: right; }
+.est-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.est-st { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f2ece5; font-size: .82rem; }
+.est-com-un { display: inline-flex; align-items: center; gap: 6px; }
+.est-com-un input { width: 96px; }
+.est-sub { margin: 10px 0; padding: 8px 10px; border: 1px solid #efe6dc; border-radius: 10px; background: #fff; }
+.est-sub > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.est-nota { margin: 6px 0; font-size: .88rem; color: #4d3d30; }
+.est-linhas { display: grid; gap: 10px; margin: 8px 0; }
+.est-linha { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(90px, 1fr) minmax(110px, 1fr) auto; gap: 10px; align-items: end; padding: 10px; border: 1px solid #efe6dc; border-radius: 10px; background: #fff; }
+.est-linha label { display: grid; gap: 4px; font-size: .86rem; font-weight: 700; }
+.est-linha .est-nota { grid-column: 1 / -1; margin: 0; }
+.est-total { font-size: 1.1rem; margin: 10px 0 4px; }
+.admin-estoque .est-link { background: none; color: #a3170e; border: 0; padding: 8px 4px; text-decoration: underline; font-weight: 700; min-height: 40px; }
+.admin-estoque .est-secundario { background: #fff; color: #c8181e; border: 1.5px solid #c8181e; }
+.admin-estoque button { min-height: 40px; }
+.admin-estoque button:focus-visible, .admin-estoque input:focus-visible, .admin-estoque select:focus-visible, .admin-estoque summary:focus-visible { outline: 3px solid #071441; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .est-linha { grid-template-columns: 1fr 1fr; }
+  .est-linha label:first-child { grid-column: 1 / -1; }
+}
