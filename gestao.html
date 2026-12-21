@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de gestão | Clube Pipoca</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png"><meta name="theme-color" content="#071441">
+<script>try{const t=localStorage.getItem('cp-tema');if(t==='claro'||t==='escuro')document.documentElement.dataset.tema=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Design system D — Gestão integrada. Base da direção A; pedidos da B; comandas e agenda da C.
+   Cor: azul-marinho estrutura, vermelho só ação e alerta, dourado destaque e Store. Tipo: IBM Plex Sans; números em Plex Sans Condensed. Espaço: múltiplos de 4. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0f27);--sf:light-dark(#f4f6fb,#0f1636);--pp:light-dark(#fff,#151d47);--ink:light-dark(#121833,#e9ecf8);--mut:light-dark(#596079,#a2aacb);--line:light-dark(#e2e5ee,#232c58);--side:light-dark(#071441,#050a22);--red:#d9161c;--redT:light-dark(#c8141a,#ff6268);--gold:#ffab32;--goldT:light-dark(#8f5400,#ffbb55);--ok:light-dark(#0f6b3e,#5fd39a);--ev:light-dark(#071441,#93a6ff);--st:light-dark(#b06a00,#ffbb55);--sel:light-dark(#eef1fb,#1b2557)}
+html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}html[data-tema=claro]{color-scheme:light}html[data-tema=escuro]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.15}
+.n{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media(max-width:640px){.stack{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8.5em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}.stack td:first-child{padding-inline-start:0!important;font-weight:500}.stack td:first-child::before{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+/* casca: menu lateral + barra superior */
+.app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100%}
+.side{background:var(--side);color:#dde3fa;display:flex;flex-direction:column;padding:18px 14px;position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid light-dark(transparent,#1a2250)}
+.marca{padding:2px 8px 16px;border-bottom:1px solid #1d2a63}
+.marca img{width:146px;height:auto;display:block}
+.marca span{display:block;font-size:13px;color:#a9b5e4;margin-top:6px}
+.side nav{display:flex;flex-direction:column;gap:2px}
+.grp{font-size:13px;color:#8291cc;margin:18px 10px 6px}
+.side nav a{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 10px;border-radius:7px;color:#dde3fa;text-decoration:none;font-weight:500}
+.side nav a:hover{background:#0f1e5c}
+.side nav a[aria-current]{background:#fff;color:#071441}
+.side nav a[aria-current] svg{color:var(--red)}
+.side svg{width:18px;height:18px;flex:none}
+.side nav a em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;background:var(--red);color:#fff;border-radius:9px;padding:0 7px;line-height:20px}
+.pe{margin-top:auto;padding:14px 8px 0;border-top:1px solid #1d2a63;display:grid;gap:12px;font-size:13px;color:#a9b5e4}
+.pe b{color:#fff;font-weight:500;display:flex;align-items:center;gap:8px}
+.pe b i{width:8px;height:8px;border-radius:50%;background:#5fd39a}
+.tema{display:flex;background:#0d1a52;border-radius:8px;padding:3px}
+.tema button{flex:1;border:0;background:none;color:#a9b5e4;min-height:34px;border-radius:6px;font-size:13px;font-weight:500}
+.tema button[aria-pressed=true]{background:#fff;color:#071441}
+.pe a{color:#dde3fa}
+.main{display:flex;flex-direction:column;min-height:100vh}
+.topo{display:flex;align-items:center;gap:14px;padding:12px clamp(16px,3vw,36px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:8;min-height:64px}
+.topo h1{font-size:19px;margin-right:auto}
+.tag{font-size:13px;color:var(--goldT);border:1px solid currentColor;border-radius:20px;padding:2px 10px;white-space:nowrap}
+.hora{font-size:14px;color:var(--mut);white-space:nowrap}
+.ico{border:1px solid var(--line);background:var(--bg);border-radius:8px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none}
+.ico em{position:absolute;top:-6px;right:-6px;font-style:normal;font-size:12px;font-weight:600;background:var(--red);color:#fff;border-radius:9px;padding:0 6px;line-height:18px}
+.menuBtn{display:none}
+.pop{position:absolute;right:clamp(16px,3vw,36px);top:58px;width:min(380px,calc(100vw - 32px));background:var(--pp);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(7,20,65,.18);padding:8px;display:none;z-index:20}
+.pop.on{display:block}
+@media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;inset:0 auto 0 0;width:276px;z-index:40;transform:translateX(-100%);transition:transform .2s}.app.aberto .side{transform:none;box-shadow:0 0 0 100vw rgba(5,10,34,.5)}.menuBtn{display:inline-flex}.hora{display:none}}
+@media(max-width:520px){.tag{display:none}}
+
+/* componentes */
+.tela{display:none;padding:24px clamp(16px,3vw,36px) 56px}
+.tela.on{display:block}
+.cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px;margin-bottom:22px}
+.achado{font-size:clamp(22px,2.4vw,30px);font-weight:500;line-height:1.2;max-width:34ch;letter-spacing:-.01em}
+.achado small{display:block;font-size:14px;color:var(--mut);font-weight:400;letter-spacing:0;margin-top:8px;max-width:70ch;line-height:1.5}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px;background:var(--sf)}
+.seg button{border:0;background:none;min-height:38px;padding:0 13px;border-radius:6px;color:var(--mut);font-weight:500;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--pp);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+select,input[type=search],input[type=text],input[type=date],input[type=number]{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--pp);padding:0 12px;font-size:16px}
+.btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--pp);font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.pri:hover{background:#b51217;border-color:#b51217}
+.btn.lin{border-color:var(--ink)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.sw{display:inline-flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;font-size:14px}
+.sw input{appearance:none;width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .15s;flex:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw input:checked{background:var(--ok)}.sw input:checked::after{transform:translateX(18px)}
+.sim{font-size:13px;color:var(--mut)}
+.mk{display:inline-block;width:10px;height:10px;margin-right:7px;flex:none;vertical-align:baseline}
+.mk.delivery{background:var(--redT)}.mk.store{background:var(--st);border-radius:50%}.mk.eventos{background:var(--ev);transform:rotate(45deg) scale(.82)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:2px 9px;border-radius:4px;border:1px solid currentColor;white-space:nowrap;line-height:20px}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st.recebido,.st.alerta{color:var(--redT)}.st.aceito,.st.preparando,.st.pendente{color:var(--goldT)}.st.pronto,.st.a_caminho,.st.info{color:var(--ev)}.st.entregue,.st.ok,.st.decidido{color:var(--ok)}.st.cancelado,.st.neutro{color:var(--mut)}
+.bloco h2{font-size:16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.bloco h2 span,.bloco h2 a{font-size:13px;color:var(--mut);font-weight:400}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lista li > span:last-child{white-space:nowrap;font-weight:500;flex:none}
+.lista small{display:block;color:var(--mut);font-size:13px}
+.tab{width:100%;border-collapse:collapse;font-size:14px}
+.tab th,.tab td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.tab th{font-size:13px;color:var(--mut);font-weight:500;border-bottom:2px solid var(--ink);white-space:nowrap}
+.tab td.r,.tab th.r{text-align:right;white-space:nowrap}
+.tab th:first-child,.tab td:first-child{padding-left:0}
+.vazio{color:var(--mut);padding:28px 16px;text-align:center;border:1px dashed var(--line);border-radius:8px;font-size:14px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:light-dark(#071441,#e9ecf8);color:light-dark(#fff,#071441);padding:12px 18px;border-radius:8px;font-size:14px;font-weight:500;z-index:80;display:none;max-width:calc(100% - 32px)}
+.toast.on{display:block}
+.gav{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--pp);border-left:1px solid var(--line);z-index:60;overflow:auto;transform:translateX(105%);transition:transform .2s;padding:22px 24px 32px;box-shadow:-16px 0 40px rgba(7,20,65,.16)}
+.gav.on{transform:none}
+.veu{position:fixed;inset:0;background:rgba(5,10,34,.4);z-index:55;display:none}
+.veu.on{display:block}
+.gav .x{float:right;border:1px solid var(--line);background:none;border-radius:8px;width:44px;height:44px}
+.gav h2{font-size:24px;margin:8px 0 4px}
+.gav dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;font-size:14px;margin:16px 0}
+.gav dt{color:var(--mut)}.gav dd{margin:0;font-weight:500}
+.gav .ac{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.passos{display:flex;list-style:none;margin:16px 0;padding:0}
+.passos li{flex:1;position:relative;padding-top:18px;font-size:12px;color:var(--mut);text-align:center}
+.passos li::before{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line)}
+.passos li::after{content:"";position:absolute;top:0;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--pp);border:2px solid var(--line)}
+.passos li.f::before,.passos li.f::after{background:var(--ink);border-color:var(--ink)}
+.passos li.a{color:var(--ink);font-weight:600}.passos li.a::after{background:var(--red);border-color:var(--red)}
+.hist{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--mut)}
+.hist li{margin:4px 0}
+/* comanda: papel com borda serrilhada (vem da direção C) */
+.papel{background:var(--pp);--z:8px;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--z)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--z)*2) var(--z) repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--z)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--z)*2) var(--z) repeat-x}
+[hidden]{display:none!important}
+#gav .ficha td,#gav .ficha th{padding:8px 3px}#gav .ficha td:first-child{min-width:92px}#gav .ficha td input{width:64px;padding:0 6px}.ficha .ro small{white-space:nowrap}.ficha .tira{border:0;background:none;color:var(--mut);width:28px;height:32px;cursor:pointer}.ficha .tira:hover{color:var(--redT)}
+#cat{max-width:100%;overflow-x:auto;scrollbar-width:none}#cat button{flex:none}
+.login{max-width:380px;margin:12vh auto;padding:32px;border:1px solid var(--line);border-radius:12px;background:var(--pp);display:grid;gap:14px}
+.login img{width:170px;height:auto;justify-self:start}
+.login h1{margin:0;font-family:"IBM Plex Sans Condensed",sans-serif;font-size:28px}
+.login p{margin:0;color:var(--mut);font-size:14px}
+.login label{display:grid;gap:6px;font-weight:500}
+.login input{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.pe-l{display:flex;gap:14px;align-items:center}
+.pe-l button{background:none;border:0;color:#dde3fa;text-decoration:underline;font:inherit;cursor:pointer;padding:0;min-height:24px}
+.pe b.fechada i{background:#ff8a8a}
+.tag.off{color:var(--redT)}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+a.btn.pri{color:#fff}
+.ficha .ro{color:var(--mut);font-size:13px}
+.addF{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.addF select,.ac select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--pp);color:var(--ink);padding:0 10px;font:inherit}
+.conta li.sl{display:flex;justify-content:space-between;gap:12px}
+</style>
+<form class="login" id="login" hidden>
+  <img src="/assets/logo-tonico-420.webp" alt="Tonico Pipoqueiro" width="170" height="60">
+  <h1>Painel de gestão</h1>
+  <p>Clube Pipoca Delivery e Clube Pipoca Store. Use a senha do painel.</p>
+  <label>Senha<input type="password" name="password" autocomplete="current-password" required></label>
+  <button class="btn pri" type="submit">Entrar</button>
+  <p class="erroC" id="loginErr" role="alert"></p>
+</form>
+<div class="app" id="app" hidden>
+<aside class="side" id="side" aria-label="Menu principal">
+  <div class="marca"><img src="/assets/logo-tonico-420.webp" alt="Tonico Pipoqueiro" width="146" height="52"><span>Clube Pipoca · Painel de gestão</span></div>
+  <nav>
+    <p class="grp">Operação</p>
+    <a href="#painel" data-t="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z"/></svg>Painel</a>
+    <a href="#pedidos" data-t="pedidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg>Pedidos<em id="bNovos"></em></a>
+    <p class="grp">Gestão</p>
+    <a href="#financeiro" data-t="financeiro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Financeiro</a>
+    <a href="#fiscal" data-t="fiscal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg>Fiscal</a>
+    <a href="#produtos" data-t="produtos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8h12l-1.5 12h-9zM9 8a3 3 0 0 1 6 0"/></svg>Produtos e estoque</a>
+    <a href="#compras" data-t="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>Compras e entradas</a>
+    <a href="#relatorios" data-t="relatorios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M10 20V4M15 20v-7M20 20v-4"/></svg>Relatórios</a>
+  </nav>
+  <div class="pe"><b id="loja"><i></i>Carregando…</b>
+    <div class="tema" role="group" aria-label="Tema"><button data-tema="claro">Claro</button><button data-tema="escuro">Escuro</button><button data-tema="auto" aria-label="Automático, segue o aparelho">Auto</button></div>
+    <span class="pe-l"><a href="/painel">Painel antigo</a><button type="button" id="sair">Sair</button></span></div>
+</aside>
+<div class="main">
+  <header class="topo">
+    <button class="ico menuBtn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <h1 id="titulo">Painel</h1>
+    <span class="tag" id="atz">Conectando…</span>
+    <span class="hora" id="hora"></span>
+    <button class="ico" id="sino" aria-label="Alertas" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg><em id="nAl"></em></button>
+    <div class="pop" id="pop" role="dialog" aria-label="Alertas"><ul class="lista al" id="popL"></ul></div>
+  </header>
+
+<style>
+.cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:0 0 28px}
+.cifras div{padding:14px 18px 16px 0}
+.cifras div+div{padding-left:18px;border-left:1px solid var(--line)}
+.cifras dt{font-size:13px;color:var(--mut)}
+.cifras dd{margin:4px 0 0;font-size:clamp(24px,2.4vw,32px);font-weight:600;font-family:"IBM Plex Sans Condensed",sans-serif;line-height:1.1}
+.cifras em{font-style:normal;font-size:13px;color:var(--mut);display:block;margin-top:4px}
+.g2{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:36px}
+.cols{display:flex;align-items:flex-end;gap:4px;height:250px;padding-top:46px;position:relative}
+.cols .d{flex:1;display:flex;flex-direction:column-reverse;height:100%;position:relative}
+.cols i{display:block;background:var(--redT)}
+.cols i.s{background:var(--gold)}
+.cols .ev{position:absolute;top:-26px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--ev);white-space:nowrap;font-weight:600}
+.cols .ev.alto{top:-44px}
+.cols .ev::before{content:"";display:block;width:8px;height:8px;background:var(--ev);transform:rotate(45deg);margin:0 auto 2px}
+.cols .d.fec::after{content:"";position:absolute;bottom:0;left:30%;right:30%;height:2px;background:var(--line)}
+.eixo{display:flex;gap:4px;font-size:12px;color:var(--mut);margin-top:6px}
+.eixo span{flex:1;text-align:center}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mut);margin-top:12px}
+.agora{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}
+.agora a{display:block;padding:8px 0 8px 12px;border-left:3px solid var(--line);color:inherit;text-decoration:none}
+.agora a:hover{border-color:var(--ink)}
+.agora a.q{border-color:var(--red)}
+.agora b{font-size:28px;font-family:"IBM Plex Sans Condensed",sans-serif;display:block;line-height:1.1}
+.agora span{font-size:13px;color:var(--mut)}
+.al li{align-items:flex-start}
+.al li a{color:inherit;text-decoration:none;display:flex;gap:10px;align-items:flex-start;width:100%;padding:2px 0}
+.al li a:hover b{text-decoration:underline}
+.al .sg{width:22px;height:22px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;margin-top:1px}
+.al .sg.r{background:var(--red)}.al .sg.g{background:var(--gold);color:#2b1700}.al .sg.b{background:light-dark(#071441,#93a6ff);color:light-dark(#fff,#071441)}
+.al b{font-weight:500}
+.divs li{display:block}
+.divs .l1{display:flex;justify-content:space-between;gap:10px;font-weight:500}
+.divs .bar{height:6px;background:var(--sf);margin:8px 0 4px}
+.divs .bar i{display:block;height:100%}
+.hb{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;padding:5px 0}
+.hb i{display:block;height:12px;background:var(--ev)}
+.hb b{text-align:right;font-weight:500}
+@media(max-width:1180px){.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:860px){.g2,.g3{grid-template-columns:minmax(0,1fr)}.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}.cifras div:nth-child(3){border-left:0;padding-left:0}.cifras div:nth-child(n+3){border-top:1px solid var(--line)}.cols{height:200px}.eixo span:nth-child(even){visibility:hidden}.cols .ev{font-size:0}.cols .ev.alto{top:-26px}}
+</style>
+<section class="tela" id="t-painel">
+  <div class="cab"><h2 class="achado" id="achado"></h2>
+    <div class="ctl"><div class="seg" role="group" aria-label="Período" id="periodo"><button data-p="hoje">Hoje</button><button data-p="7d">7 dias</button><button data-p="mes" class="mesN">Mês</button></div>
+    <select id="div" aria-label="Divisão"><option value="todas">Todas as divisões</option><option value="delivery">Clube Pipoca Delivery</option><option value="store">Clube Pipoca Store</option></select></div></div>
+  <dl class="cifras" id="cifras"></dl>
+  <div class="g2">
+    <div class="bloco"><h2>Receita por dia <span>Clube Pipoca Delivery e Clube Pipoca Store</span></h2>
+      <div class="cols" id="cols" role="img"></div><div class="eixo" id="eixo"></div>
+      <div class="leg"><span><i class="mk delivery"></i>Clube Pipoca Delivery</span><span><i class="mk store"></i>Clube Pipoca Store</span><span>Segundas: loja fechada</span><span>Receita de pedidos com pagamento confirmado</span></div></div>
+    <div class="bloco"><h2>Agora na operação <a href="#pedidos">Abrir pedidos</a></h2><div class="agora" id="agora"></div>
+      <h2>Alertas <span id="alT"></span></h2><ul class="lista al" id="alertas"></ul></div>
+  </div>
+  <div class="g3">
+    <div class="bloco"><h2>Receita líquida por divisão <span id="perR"></span></h2><ul class="lista divs" id="divs"></ul></div>
+    <div class="bloco"><h2>Repor estoque <a href="#produtos">Abrir estoque</a></h2><ul class="lista" id="prox"></ul></div>
+    <div class="bloco"><h2>A receber <a href="#financeiro">Abrir financeiro</a></h2><ul class="lista" id="recP"></ul></div>
+  </div>
+</section>
+
+<style>
+.aviso{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 16px;border-radius:8px;background:light-dark(#fff3f3,#2a1230);border:1px solid light-dark(#f5c6c8,#5a2343);margin-bottom:18px;font-size:14px}
+.aviso b{color:var(--redT)}
+.aviso.calmo{background:var(--sf);border-color:var(--line)}
+.quadro{display:grid;grid-template-columns:repeat(4,minmax(250px,1fr));gap:14px}
+.faixaD{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;padding:14px 2px 2px;border-top:1px solid var(--line)}
+.faixaD:first-child{border-top:0;padding-top:0}
+.faixaD span{font-weight:400;color:var(--mut);font-size:13px}
+.col{background:var(--sf);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:12px;min-height:180px}
+.col h3{font-size:14px;display:flex;justify-content:space-between;align-items:center;padding:2px 4px}
+.col h3 b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:22px}
+.col.na{background:none;border:1px dashed var(--line);justify-content:center;text-align:center;color:var(--mut);font-size:13px}
+.cmd{filter:drop-shadow(0 1px 0 var(--line)) drop-shadow(0 4px 10px rgba(7,20,65,.07))}
+.cmd .papel{padding:12px 14px 20px;display:grid;gap:8px;position:relative}
+.cmd .bar{position:absolute;left:0;top:0;height:3px;background:var(--ok)}
+.cmd .bar.med{background:var(--gold)}.cmd .bar.alta{background:var(--red)}
+.cmd .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cmd .cod{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:22px;font-weight:600;line-height:1}
+.cmd .t{font-size:13px;color:var(--mut);white-space:nowrap}
+.cmd .t.med{color:var(--goldT);font-weight:500}.cmd .t.alta{color:var(--redT);font-weight:600}
+.cmd .who .mk{margin-top:4px}.cmd .who{font-size:13px;color:var(--mut);display:flex;align-items:flex-start;border-bottom:1px dashed var(--line);padding-bottom:8px}
+.cmd ul{list-style:none;margin:0;padding:0;font-size:15px}
+.cmd li{display:grid;grid-template-columns:2em minmax(0,1fr);padding:2px 0}
+.cmd li b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:18px;line-height:1.3}
+.cmd li small{display:block;color:var(--mut);font-size:13px}
+.cmd .pg{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);border-top:1px dotted var(--line);padding-top:8px}
+.cmd .pg.falta{color:var(--goldT);font-weight:500}
+.cmd .ac{display:flex;flex-wrap:wrap;gap:6px}
+.cmd .ac .btn{flex:1 1 100%;padding:0 10px}
+.cmd .ac .qi{flex:1 1 0}
+.cmd .qi{border:1px solid var(--line);background:var(--pp);border-radius:8px;min-width:44px;min-height:44px;color:var(--mut);font-size:13px;font-weight:500;padding:0 8px}
+.cmd .qi.conf{border-color:var(--redT);color:var(--redT)}
+.cmd .qi.pag{border-color:var(--goldT);color:var(--goldT)}
+.cmd.novo{animation:entra .6s ease-out}
+@keyframes entra{from{transform:translateY(-6px);opacity:.3}to{transform:none;opacity:1}}
+.etTabs{display:none}
+.concl{margin-top:22px}
+.concl summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut);font-weight:500}
+/* comanda de preparo (gaveta) */
+.prep{list-style:none;margin:14px 0;padding:0;border-top:2px solid var(--ink)}
+.prep li label{display:grid;grid-template-columns:30px 2.4em minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.prep input{width:22px;height:22px;margin-top:3px;accent-color:var(--ok)}
+.prep b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:26px;line-height:1}
+.prep span{font-size:18px;font-weight:500;line-height:1.25}
+.prep small{display:block;font-size:15px;color:var(--goldT);font-weight:500;margin-top:2px}
+.prep li.ok span,.prep li.ok b{text-decoration:line-through;color:var(--mut)}
+@media(max-width:900px){.quadro{grid-template-columns:minmax(0,1fr)}.col{display:none;min-height:0}.col.on{display:flex}.col.na.on{display:flex}.etTabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.etTabs button{flex:none;border:1px solid var(--line);background:var(--pp);border-radius:20px;min-height:40px;padding:0 14px;color:var(--mut);font-weight:500}.etTabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}}
+</style>
+<section class="tela" id="t-pedidos">
+  <div class="cab"><h2 class="achado" id="pedA"></h2>
+    <div class="ctl"><div class="seg" id="modo" role="group" aria-label="Divisão"><button data-m="todos">Todos</button><button data-m="entrega">Delivery</button><button data-m="retirada">Store</button></div>
+      <label class="sw"><input type="checkbox" id="separa" checked> Separar Delivery e Store</label>
+      <button class="btn lin" id="novo">Atualizar agora</button></div></div>
+  <div id="aviso"></div>
+  <div class="etTabs" id="etTabs" role="group" aria-label="Etapa"></div>
+  <div class="quadro" id="quadro"></div>
+  <details class="concl"><summary id="conclS"></summary><div class="scroll"><table class="tab stack" id="concl"></table></div></details>
+  <p class="sim" style="margin-top:14px">A tela atualiza sozinha a cada 15 segundos e toca um aviso quando chega pedido novo. O cliente vê na hora cada mudança. Tempo desde o pedido: verde até 10 min, dourado até 20, vermelho acima. Os insumos saem do estoque quando o pagamento é confirmado e voltam se o pedido for cancelado.</p>
+</section>
+
+<style>
+.dre{width:100%;border-collapse:collapse;font-size:15px;min-width:640px}
+.dre th,.dre td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.dre th:first-child,.dre td:first-child{text-align:left;white-space:normal;padding-left:0}
+.dre thead th{font-size:13px;color:var(--mut);font-weight:500;border-bottom:2px solid var(--ink)}
+.dre tr.sub td{font-weight:600;background:var(--sf)}
+.dre tr.sub td:first-child{padding-left:8px}
+.dre tr.res td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
+.dre td.t{font-weight:600}
+.dre .q{color:var(--mut);font-style:italic}
+.dre small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.fin{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:36px}
+.fluxo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end;height:200px;border-bottom:1px solid var(--line)}
+.fluxo div{display:flex;gap:4px;align-items:flex-end;height:100%;justify-content:center}
+.fluxo i{width:min(30px,40%);display:block;background:var(--ev)}
+.fluxo i.s{background:var(--redT)}
+.fluxoX{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;font-size:13px;color:var(--mut);text-align:center;margin-top:6px}
+.fluxoX b{display:block;color:var(--ink);font-weight:500}
+.conta li label{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;cursor:pointer;min-height:44px}
+.conta input{width:20px;height:20px;accent-color:var(--ok)}
+.conta li.ok span,.conta li.ok b{text-decoration:line-through;color:var(--mut)}
+.conta b{font-weight:500;white-space:nowrap}
+@media(max-width:1100px){.fin{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fin > :first-child{grid-column:1/-1}}
+@media(max-width:700px){.fin{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="tela" id="t-financeiro">
+  <div class="cab"><h2 class="achado" id="finA"></h2>
+    <div class="ctl"><label class="sw"><input type="checkbox" id="pct"> Mostrar % da receita líquida</label><button class="btn" id="copiar">Copiar para o contador</button></div></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Resultado de dezembro por divisão"><table class="dre" id="dre"></table></div>
+  <div class="fin">
+    <div class="bloco"><h2>Fluxo de caixa · últimas 4 semanas <span><i class="mk" style="background:var(--ev)"></i>entradas <i class="mk delivery" style="margin-left:10px"></i>saídas</span></h2><div class="fluxo" id="fluxo"></div><div class="fluxoX" id="fluxoX"></div></div>
+    <div class="bloco"><h2>A receber <span id="recT"></span></h2><ul class="lista conta" id="rec"></ul></div>
+    <div class="bloco"><h2>Compras do mês <span id="pagT"></span></h2><ul class="lista conta" id="pag"></ul></div>
+  </div>
+</section>
+
+<style>
+.fx{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.desl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:18px 20px;border-radius:10px;background:var(--sf);border-left:4px solid var(--gold);margin-bottom:28px}
+.desl b{font-size:17px;display:block}
+.desl p{margin:4px 0 0;color:var(--mut);font-size:14px;max-width:80ch}
+.desl .ic{width:44px;height:44px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;color:#2b1700}
+.amb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin-bottom:28px}
+.amb div{padding:12px 16px 14px 0}.amb div+div{padding-left:16px;border-left:1px solid var(--line)}
+.amb dt{font-size:13px;color:var(--mut)}.amb dd{margin:4px 0 0;font-weight:600;font-size:17px}
+.chk{list-style:none;margin:0;padding:0;counter-reset:c}
+.chk li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line);counter-increment:c}
+.chk li::before{content:counter(c);width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--mut)}
+.chk li.pronto::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#fff}
+.chk b{font-weight:500;display:block}
+.chk small{color:var(--mut);font-size:13px}
+@media(max-width:900px){.fx{grid-template-columns:minmax(0,1fr)}.amb{grid-template-columns:minmax(0,1fr)}.amb div+div{border-left:0;padding-left:0;border-top:1px solid var(--line)}}
+</style>
+<section class="tela" id="t-fiscal">
+  <div class="desl"><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5M12 17h.01M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><div><b>Emissão de NFC-e desligada</b><p>Nenhuma nota é emitida até a conferência com a contabilidade, a homologação e a sua autorização. Certificado, senha e CSC nunca aparecem nesta tela: ficam só no cofre do servidor.</p></div></div>
+  <dl class="amb"><div><dt>Ambiente</dt><dd>Homologação (testes)</dd></div><div><dt>Certificado digital A1</dt><dd>Não instalado</dd></div><div><dt>Itens para ligar a emissão</dt><dd id="fxN"></dd></div></dl>
+  <div class="fx">
+    <div class="bloco"><h2>Para ligar a emissão <span>em ordem</span></h2><ol class="chk" id="fxP"></ol></div>
+    <div><div class="bloco"><h2>Decisões fiscais</h2><ul class="lista" id="fxD"></ul></div>
+      <div class="bloco" style="margin-top:28px"><h2>Notas emitidas <span>0</span></h2><p class="vazio">Nenhuma nota emitida. Com a emissão ligada, cada pedido entregue gera a nota aqui, com PDF e XML e link na página de acompanhamento do cliente.</p></div></div>
+  </div>
+  <div class="bloco" style="margin-top:32px"><h2>Dados fiscais dos produtos <span>a contabilidade informa; nada é presumido</span></h2><div class="scroll"><table class="tab stack" id="fxT"></table></div></div>
+</section>
+
+<style>
+.pt{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
+.pt img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#fff;border:1px solid var(--line)}
+.pt b{font-weight:500;display:block}
+.pt small{color:var(--mut);font-size:13px}
+.nv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.nv .tr{grid-column:1/-1;height:6px;background:var(--sf);border-radius:3px;overflow:hidden;position:relative}
+.nv .tr i{display:block;height:100%;background:var(--ok)}
+.nv .tr i.b{background:var(--red)}
+.nv .tr u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.pg3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:32px}
+@media(max-width:900px){.pg3{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="tela" id="t-produtos">
+  <div class="cab"><h2 class="achado" id="prA"></h2>
+    <div class="ctl"><div class="seg" id="cat" role="group" aria-label="Categoria"></div><input type="search" id="prB" placeholder="Buscar produto" aria-label="Buscar produto"></div></div>
+  <div class="scroll"><table class="tab stack" id="prT"></table></div>
+  <p class="sim" style="margin-top:10px">Preços do cardápio atual (editados no painel antigo). O custo das pipocas sai da ficha técnica, com o custo médio de cada insumo e embalagem; o das bebidas e do algodão-doce, do custo médio de compra. Margem bruta por unidade = preço − custo. Vendidos: últimos 30 dias.</p>
+  <div class="pg3">
+    <div class="bloco"><h2>Embalagens <span>estoque, mínimo e custo médio</span></h2><ul class="lista" id="emb"></ul></div>
+    <div class="bloco"><h2>Insumos <span>estoque, mínimo e custo médio</span></h2><ul class="lista" id="ins"></ul></div>
+  </div>
+</section>
+
+
+
+<style>
+.le{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px 10px;align-items:end}
+.le .ln{grid-column:1/4;grid-row:1;align-self:center}.le .ln b{font-weight:500;display:inline;margin-right:8px}.le .ln small{display:inline}
+.le .st{grid-column:4;grid-row:1;justify-self:end;align-self:center}
+.le label{display:grid;gap:4px;font-size:12px;color:var(--mut);white-space:nowrap;min-width:0}
+.le input{width:100%;min-width:0;min-height:40px;font-size:15px;text-align:right;padding:0 10px}
+.le input:disabled{background:var(--sf);color:var(--mut)}
+.le .btn{grid-column:4;grid-row:2;align-self:end}
+.cg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.cform{background:var(--sf);border-radius:12px;padding:18px 20px;display:grid;gap:14px}
+.cform h3{font-size:17px}
+.cform .dois{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+.cform label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--mut)}
+.cform input,.cform select{width:100%}
+.linhaC{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,1fr) auto;gap:8px;align-items:end;padding:12px;border-radius:10px;background:var(--pp);box-shadow:inset 0 0 0 1px var(--line)}
+.linhaC .cu{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.linhaC .cu b{color:var(--ink);font-weight:600}
+.linhaC .rm{border:1px solid var(--line);background:none;border-radius:8px;width:44px;height:44px;color:var(--mut)}
+.totC{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+.totC b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:26px}
+.erroC{color:var(--redT);font-size:14px;margin:0;min-height:0}
+.ficha td input{width:96px;min-height:40px;font-size:15px;text-align:right}
+.ficha td{padding:8px 6px}
+.ficha tfoot td{font-weight:600;border-bottom:0}
+.var{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.var div{background:var(--sf);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--mut)}
+.var b{display:block;font-family:"IBM Plex Sans Condensed",sans-serif;font-size:22px;color:var(--ink)}
+@media(max-width:900px){.cg{grid-template-columns:minmax(0,1fr)}.linhaC{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.linhaC label:first-child{grid-column:1/-1}.cform .dois{grid-template-columns:minmax(0,1fr)}.var{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="tela" id="t-compras">
+  <div class="cab"><h2 class="achado" id="coA"></h2></div>
+  <div class="cg">
+    <form class="cform" id="cForm" novalidate>
+      <h3>Registrar compra</h3>
+      <div class="dois"><label>Fornecedor<input type="text" id="cF" placeholder="Nome do fornecedor" autocomplete="off"></label><label>Data da compra<input type="date" id="cD" value=""></label></div>
+      <div id="cLinhas" style="display:grid;gap:8px"></div>
+      <button type="button" class="btn sm" id="cMais" style="justify-self:start">Adicionar outro item</button>
+      <p class="erroC" id="cErr" role="alert"></p>
+      <div class="totC"><span><span class="sim">Total pago</span><br><b id="cTot">R$ 0,00</b></span><button class="btn pri" type="submit">Salvar entrada no estoque</button></div>
+      <p class="sim" style="margin:0">Ao salvar, a quantidade entra no estoque e o custo médio do item é recalculado com o valor pago.</p>
+    </form>
+    <div class="bloco"><h2>Estoque e custo médio <span>editáveis</span></h2><ul class="lista" id="cEst"></ul></div>
+  </div>
+  <div class="bloco" style="margin-top:32px"><h2>Histórico de compras <span>últimas 40</span></h2><div class="scroll" tabindex="0" role="region" aria-label="Histórico de compras"><table class="tab stack" id="cHist"></table></div></div>
+</section>
+
+<style>
+.rg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px clamp(20px,3vw,40px);margin-top:32px}
+.gb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:end;height:200px;border-bottom:1px solid var(--line)}
+.gb div{display:flex;gap:4px;align-items:flex-end;justify-content:center;height:100%}
+.gb i{width:min(26px,28%);display:block}
+.gbX{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;text-align:center;font-size:13px;color:var(--mut);margin-top:6px}
+.pc{display:flex;align-items:flex-end;gap:6px;height:150px;border-bottom:1px solid var(--line)}
+.pc div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;font-size:12px;color:var(--mut)}
+.pc i{width:100%;max-width:34px;background:var(--ev);display:block}
+.pc i.pk{background:var(--red)}
+.pcX{display:flex;gap:6px;font-size:12px;color:var(--mut);margin-top:6px}.pcX span{flex:1;text-align:center}
+.form1{font-size:14px;padding:12px 14px;background:var(--sf);border-radius:8px;margin-top:12px}
+@media(max-width:900px){.rg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="tela" id="t-relatorios">
+  <div class="cab"><h2 class="achado" id="rlA"></h2>
+    <div class="ctl"><div class="seg" id="rlP" role="group" aria-label="Período"><button data-p="7d">7 dias</button><button data-p="mes" class="mesN">Mês</button></div><button class="btn" id="rlC">Copiar tabela</button></div></div>
+  <div class="scroll"><table class="tab stack" id="rlT"></table></div>
+  <div class="rg">
+    <div class="bloco"><h2>Receita líquida por semana <span><i class="mk delivery"></i>Delivery <i class="mk store" style="margin-left:8px"></i>Store</span></h2><div class="gb" id="gb"></div><div class="gbX" id="gbX"></div></div>
+    <div class="bloco"><h2>Pedidos por horário <span>Delivery e Store, % do período</span></h2><div class="pc" id="pc"></div><div class="pcX" id="pcX"></div></div>
+    <div class="bloco"><h2>Mais vendidos <span>unidades no período</span></h2><div id="top"></div></div>
+    <div class="bloco"><h2>Formas de pagamento <span>pedidos pagos no período</span></h2><ul class="lista" id="conv"></ul><p class="form1">Ticket médio = receita líquida ÷ pedidos com pagamento confirmado.</p></div>
+  </div>
+</section>
+</div></div>
+
+<div class="veu" id="veu"></div>
+<aside class="gav" id="gav" aria-hidden="true" aria-label="Detalhes" inert><div id="gavC"></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/delivery-config.js?v=20261210"></script>
+<script src="/assets/gestao/gestao.js?v=20261221" defer></script>
+</body>
+</html>
