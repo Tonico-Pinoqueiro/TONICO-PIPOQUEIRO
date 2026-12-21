@@ -44,6 +44,7 @@ async function rpc(nome, args = {}) {
     r = await fetch(String(CFG.url || '').replace(/\/$/, '') + '/rest/v1/rpc/' + nome, { method: 'POST', headers: { apikey: CFG.publicKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_password: senha, ...args }) });
   } catch (e) { throw new Error('Sem conexão com o servidor. Confira a internet.'); }
   const d = await r.json().catch(() => null);
+  if (!r.ok && /senha incorreta/i.test(d?.message || '')) throw new ErroSenha(d.message);
   if (!r.ok) throw new Error(/function|schema cache|Could not find/i.test(d?.message || '') ? 'Falta instalar uma parte no Supabase (veja o passo a passo).' : (d?.message || 'O servidor não respondeu.'));
   if (d && d.error) { if (/senha|tentativas/i.test(d.error)) throw new ErroSenha(d.error); throw new Error(d.error); }
   return d;
@@ -319,21 +320,66 @@ function financeiro() {
 }
 
 /* ---------- fiscal ---------- */
+const ORIGEM = { '0': '0 · Nacional', '1': '1 · Estrangeira, importação direta', '2': '2 · Estrangeira, mercado interno', '3': '3 · Nacional, importação 40–70%', '4': '4 · Nacional, processo básico', '5': '5 · Nacional, importação até 40%', '6': '6 · Estrangeira, importação direta sem similar', '7': '7 · Estrangeira, mercado interno sem similar', '8': '8 · Nacional, importação acima de 70%' };
+const situacaoF = x => !x ? ['pendente', D.fiscalErro ? 'Cadastro fiscal não instalado' : 'Carregando…'] : x.revisado && x.completo ? ['ok', 'Revisado pela contabilidade'] : x.completo ? ['pendente', 'Preenchido · a validar'] : (x.ncm || x.cfop || x.csosn) ? ['pendente', 'Falta ' + ['ncm', 'cfop', 'csosn', 'origem', 'unidade'].filter(k => !x[k]).map(k => k === 'ncm' ? 'NCM' : k === 'cfop' ? 'CFOP' : k === 'csosn' ? 'CSOSN' : k).join(', ')] : ['pendente', 'Aguardando contabilidade'];
 function fiscal() {
-  const ps = E().products.filter(p => p.active && p.kind !== 'combo');
+  const ps = E().products.filter(p => p.active && p.kind !== 'combo').sort(ordem);
+  const fd = id => D.fiscal ? D.fiscal.find(x => x.product_id === id) : null;
+  const okProd = D.fiscal && ps.length && ps.every(p => { const x = fd(p.id); return x && x.completo && x.revisado; });
   const P = [
     { t: 'Dados cadastrais conferidos com a contabilidade', d: 'Razão social, CNPJ, inscrição estadual e endereço', s: 'pendente' },
     { t: 'Certificado digital A1 no cofre do servidor', d: 'Arquivo .pfx e senha enviados só pelo canal seguro', s: 'pendente' },
     { t: 'Credenciamento para NFC-e na SEFAZ-SP', d: 'Feito pela contabilidade', s: 'pendente' },
     { t: 'CSC e identificador do CSC', d: 'Gerados no portal da SEFAZ após o credenciamento', s: 'pendente' },
-    { t: `Dados fiscais dos ${ps.length} produtos`, d: 'NCM, CFOP, CSOSN, origem e unidade, informados pela contabilidade', s: 'pendente' },
-    { t: 'Testes em homologação', d: 'Notas de teste, sem valor fiscal', s: 'pendente', nota: 'módulo pronto em testes locais; ainda não instalado' },
+    { t: `Dados fiscais dos ${ps.length} produtos`, d: 'NCM, CFOP, CSOSN, origem e unidade, informados pela contabilidade', s: okProd ? 'pronto' : 'pendente' },
+    { t: 'Testes em homologação na SEFAZ', d: 'Notas de teste, sem valor fiscal · o módulo passou nos testes locais, mas a homologação na SEFAZ ainda não foi feita', s: 'pendente' },
     { t: 'Sua autorização para ligar a emissão', d: 'Só depois de todos os itens acima', s: 'pendente' }];
-  const Dc = [{ t: 'Momento da emissão', v: 'Ao marcar o pedido como entregue', s: 'decidido', nota: 'sua decisão; confirmar com a contabilidade' }, { t: 'Taxa de entrega da Uber na nota', v: 'A validar', s: 'pendente' }, { t: 'Tratamento fiscal dos refrigerantes', v: 'A validar', s: 'pendente' }, { t: 'Caminho a partir de 2027 (MEI)', v: 'A validar', s: 'pendente' }];
-  $('fxN').textContent = `${P.filter(p => p.s !== 'pronto').length} de ${P.length} pendentes`;
-  $('fxP').innerHTML = P.map(p => `<li class="${p.s}"><span><b>${p.t}</b><small>${p.d}${p.nota ? ' · ' + p.nota : ''}</small></span><span class="st ${p.s === 'pronto' ? 'ok' : 'pendente'}">${p.s === 'pronto' ? 'Feito' : 'Pendente'}</span></li>`).join('');
-  $('fxD').innerHTML = Dc.map(d => `<li><span>${d.t}<small>${d.v}${d.nota ? ' · ' + d.nota : ''}</small></span><span class="st ${d.s}">${d.s === 'decidido' ? 'Decidido' : 'A validar'}</span></li>`).join('');
-  $('fxT').innerHTML = `<thead><tr><th>Produto</th><th>NCM</th><th>CFOP</th><th>CSOSN</th><th>Origem</th><th>Situação</th></tr></thead><tbody>` + ps.map(p => `<tr><td>${f.esc(nomeP(p))}</td><td class="sim">—</td><td class="sim">—</td><td class="sim">—</td><td class="sim">—</td><td><span class="st pendente">Aguardando contabilidade</span></td></tr>`).join('') + '</tbody>';
+  const Dc = [
+    { t: 'Momento da emissão', v: 'Ao marcar o pedido como entregue · sua decisão; confirmar com a contabilidade', s: 'decidido' },
+    { t: 'Regime do emitente', v: 'MEI (SIMEI), CRT 4 · NFC-e modelo 65 · a confirmar com a contabilidade', s: 'pendente' },
+    { t: 'Taxa de entrega da Uber na nota', v: 'A validar', s: 'pendente' },
+    { t: 'Tratamento fiscal dos refrigerantes', v: 'Informado: CFOP 5102, CSOSN 102 · confirmar CSOSN 102 ou 500 (ST)', s: 'pendente' },
+    { t: 'Caminho a partir de 2027 (MEI)', v: 'A validar', s: 'pendente' }];
+  const pend = P.filter(p => p.s !== 'pronto').length;
+  $('fxN').textContent = `${pend} de ${P.length} pendentes`;
+  $('fxP').innerHTML = P.map(p => `<li class="${p.s}"><span><b>${p.t}</b><small>${p.d}</small></span><span class="st ${p.s === 'pronto' ? 'ok' : 'pendente'}">${p.s === 'pronto' ? 'Feito' : 'Pendente'}</span></li>`).join('');
+  $('fxD').innerHTML = Dc.map(d => `<li><span>${d.t}<small>${d.v}</small></span><span class="st ${d.s}">${d.s === 'decidido' ? 'Decidido' : 'A validar'}</span></li>`).join('');
+  const cel = v => v ? `<td>${f.esc(v)}</td>` : '<td class="sim">—</td>';
+  $('fxT').innerHTML = `<thead><tr><th>Produto</th><th>NCM</th><th>CFOP</th><th>CSOSN</th><th>Origem</th><th>Situação</th><th><span class="sr-only">Editar</span></th></tr></thead><tbody>` + ps.map(p => { const x = fd(p.id), [c, t] = situacaoF(D.fiscal ? x || {} : null);
+    return `<tr><td data-l="Produto">${f.esc(nomeP(p))}${x && x.cest ? `<small class="sim" style="display:block">CEST ${f.esc(x.cest)} · ${f.esc(x.unidade || '')}</small>` : ''}</td>${cel(x && x.ncm)}${cel(x && x.cfop)}${cel(x && x.csosn)}${cel(x && x.origem)}<td><span class="st ${c}">${t}</span></td><td>${D.fiscal ? `<button class="btn sm" data-fx="${p.id}" aria-label="Editar dados fiscais de ${f.esc(nomeP(p))}">Editar</button>` : ''}</td></tr>`; }).join('') + '</tbody>';
+}
+function fiscalProduto(id) {
+  const p = prod(id), x = (D.fiscal || []).find(y => y.product_id === id) || {};
+  const campo = (k, rot, ajuda, extra = '') => `<label class="fxc">${rot}<input type="text" name="${k}" value="${f.esc(x[k] || '')}" ${extra} autocomplete="off"><small>${ajuda}</small></label>`;
+  abrir(`<button class="x" data-a="fechar" aria-label="Fechar">✕</button><span class="st info">Dados fiscais</span><h2>${f.esc(nomeP(p))}</h2>
+    <p class="sim" style="margin:0">Preencha com o que a contabilidade informar. Nada é presumido. Isto não emite nota: a emissão continua desligada.</p>
+    <form id="fxF" class="fxg">
+      ${campo('ncm', 'NCM', '8 dígitos', 'inputmode="numeric" maxlength="10"')}
+      ${campo('cest', 'CEST', '7 dígitos, com os zeros iniciais', 'inputmode="numeric" maxlength="9"')}
+      ${campo('cfop', 'CFOP', '4 dígitos (MEI: 5102 nas vendas)', 'inputmode="numeric" maxlength="5"')}
+      <label class="fxc">CSOSN<select name="csosn"><option value="">—</option>${['101', '102', '103', '201', '202', '203', '300', '400', '500', '900'].map(c => `<option ${x.csosn === c ? 'selected' : ''}>${c}</option>`).join('')}</select><small>código do Simples Nacional / MEI</small></label>
+      <label class="fxc">Origem<select name="origem"><option value="">— não informada</option>${Object.entries(ORIGEM).map(([k, v]) => `<option value="${k}" ${x.origem === k ? 'selected' : ''}>${v}</option>`).join('')}</select><small>a contabilidade informa</small></label>
+      ${campo('unidade', 'Unidade (comercial e tributável)', 'ex.: UN', 'maxlength="6"')}
+      ${campo('gtin', 'GTIN/EAN', 'código de barras; deixe vazio se não tiver', 'inputmode="numeric" maxlength="14"')}
+      <label class="fxc" style="grid-column:1/-1">Observação<input type="text" name="observacao" maxlength="300" value="${f.esc(x.observacao || '')}"></label>
+      <label class="fxk"><input type="checkbox" name="revisado" ${x.revisado ? 'checked' : ''}> A contabilidade conferiu estes dados</label>
+      <p class="erroC" id="fxErr" role="alert" style="grid-column:1/-1"></p>
+      <div class="ac" style="grid-column:1/-1"><button class="btn pri" type="submit">Salvar dados fiscais</button><button class="btn" type="button" data-a="fechar">Cancelar</button></div>
+    </form>`);
+  $('fxF').onsubmit = async e => {
+    e.preventDefault(); const F = e.target.elements, dg = n => F[n].value.replace(/\D/g, '');
+    const d = { ncm: dg('ncm'), cest: dg('cest'), cfop: dg('cfop'), csosn: F.csosn.value, origem: F.origem.value, unidade: F.unidade.value.trim().toUpperCase(), gtin: dg('gtin'), observacao: F.observacao.value, revisado: F.revisado.checked };
+    const erro = d.ncm && d.ncm.length !== 8 ? 'O NCM tem 8 dígitos.' : d.cest && d.cest.length !== 7 ? 'O CEST tem 7 dígitos (mantenha os zeros iniciais).' : d.cfop && !/^[1-7]\d{3}$/.test(d.cfop) ? 'O CFOP tem 4 dígitos.' : d.gtin && ![8, 12, 13, 14].includes(d.gtin.length) ? 'O GTIN tem 8, 12, 13 ou 14 dígitos.' : '';
+    if (erro) return ($('fxErr').textContent = erro);
+    const b = e.target.querySelector('[type=submit]'); b.disabled = true;
+    try { await rpc('fiscal_admin_save_produto', { p_product: id, p_dados: d }); toast(`Dados fiscais de ${nomeP(p)} salvos`); fechar(); await carregarFiscal(); }
+    catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); $('fxErr').textContent = x.message; b.disabled = false; }
+  };
+}
+async function carregarFiscal() {
+  try { const r = await rpc('fiscal_admin_produtos'); D.fiscal = Array.isArray(r) ? r : []; D.fiscalErro = null; }
+  catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); D.fiscal = null; D.fiscalErro = e.message; }
+  if (atual === 'fiscal') fiscal();
 }
 
 /* ---------- produtos e estoque ---------- */
@@ -506,6 +552,7 @@ $('gav').addEventListener('change', e => {
 
 /* ---------- navegação ---------- */
 const R = { painel, pedidos, financeiro, fiscal, produtos, compras, relatorios };
+document.querySelector('#t-fiscal').addEventListener('click', e => { const b = e.target.closest('button[data-fx]'); if (b) fiscalProduto(b.dataset.fx); });
 let atual = 'painel';
 function render() { if ($('app').hidden) return; R[atual](); cabecalho(); }
 function ir(t) {
@@ -568,7 +615,7 @@ async function carregarPedidos() {
     D.agora = new Date();
     const lista = (r.orders || []).map(modelo);
     const novos = D.conhecidos ? lista.filter(p => !D.conhecidos.has(p.id) && p.status === 'recebido') : [];
-    if (novos.length) { beep(); S.recem = novos[0].id; S.col = 0; toast(`Novo pedido ${novos[0].cod} recebido`); }
+    if (novos.length) { beep(); S.recem = novos[0].id; S.col = 0; toast(`Novo pedido ${novos[0].cod} recebido`); setTimeout(() => { S.recem = null; }, 1500); }
     D.conhecidos = new Set([...(D.conhecidos || []), ...lista.map(p => p.id)]);
     D.pedidos = lista; status(true, 'Atualizado às ' + D.agora.toLocaleTimeString('pt-BR'));
     renderSeguro();
@@ -588,7 +635,7 @@ async function carregarGestao() {
 }
 async function entrar() {
   $('login').hidden = true; $('app').hidden = false; status(true, 'Conectando…');
-  C_rotas(); await carregarPedidos(); if (senha) carregarGestao();
+  C_rotas(); await carregarPedidos(); if (senha) { carregarGestao(); carregarFiscal(); }
 }
 let rotasOk = false;
 function C_rotas() { if (rotasOk) return; rotasOk = true; const vai = () => { const h = location.hash.slice(1); ir(R[h] ? h : 'painel'); }; addEventListener('hashchange', vai); vai(); }
