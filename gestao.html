@@ -124,6 +124,14 @@ select,input[type=search],input[type=text],input[type=date],input[type=number]{m
 /* comanda: papel com borda serrilhada (vem da direção C) */
 .papel{background:var(--pp);--z:8px;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--z)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--z)*2) var(--z) repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--z)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--z)*2) var(--z) repeat-x}
 [hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fxg{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.fxc{display:grid;gap:5px;font-weight:500;font-size:14px}
+.fxc input,.fxc select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--pp);color:var(--ink);padding:0 10px;font:inherit;font-weight:400}
+.fxc small{color:var(--mut);font-weight:400;font-size:12px}
+.fxk{grid-column:1/-1;display:flex;gap:10px;align-items:center;min-height:44px}
+.fxk input{width:20px;height:20px}
+@media(max-width:560px){.fxg{grid-template-columns:1fr}}
 #gav .ficha td,#gav .ficha th{padding:8px 3px}#gav .ficha td:first-child{min-width:92px}#gav .ficha td input{width:64px;padding:0 6px}.ficha .ro small{white-space:nowrap}.ficha .tira{border:0;background:none;color:var(--mut);width:28px;height:32px;cursor:pointer}.ficha .tira:hover{color:var(--redT)}
 #cat{max-width:100%;overflow-x:auto;scrollbar-width:none}#cat button{flex:none}
 .login{max-width:380px;margin:12vh auto;padding:32px;border:1px solid var(--line);border-radius:12px;background:var(--pp);display:grid;gap:14px}
