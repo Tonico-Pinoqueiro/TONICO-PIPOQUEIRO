@@ -97,42 +97,102 @@ function msgCliente(p, st) {
 const fone = d => { const x = String(d || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return x.length === 11 ? `(${x.slice(0, 2)}) ${x.slice(2, 7)}-${x.slice(7)}` : x.length === 10 ? `(${x.slice(0, 2)}) ${x.slice(2, 6)}-${x.slice(6)}` : x; };
 
 /* ---------- estoque, ficha e custo ---------- */
-const UN = { kg: 'kg', L: 'L', un: 'un.' };
-const UNL = { kg: 'kg', L: 'litros', un: 'unidades' };
-const E = () => D.E || { items: [], recipes: [], products: [], categories: [], purchases: [], moves: [], sold_30d: {} };
+const UN = { kg: 'kg', g: 'g', L: 'L', ml: 'ml', un: 'un.', pacote: 'pacote', caixa: 'caixa', fardo: 'fardo', rolo: 'rolo' };
+const UNL = { un: 'Unidade', kg: 'Quilograma', g: 'Grama', L: 'Litro', ml: 'Mililitro', pacote: 'Pacote', caixa: 'Caixa', fardo: 'Fardo', rolo: 'Rolo' };
+const PACOTES = ['pacote', 'caixa', 'fardo', 'rolo'];
+const KIND = { insumo: 'Insumos de preparo (custo dos produtos)', embalagem: 'Embalagens', consumo: 'Materiais de consumo' };
+const E = () => D.E || { items: [], stock_categories: [], recipes: [], order_materials: [], targets: [], expenses: [], flavors: [], products: [], categories: [], purchases: [], moves: [], linked: [], sold_30d: {} };
 const prod = id => E().products.find(p => p.id === id);
 const imgDe = p => (D.cat && D.cat[p.id] && D.cat[p.id].image) || '';
 const ordem = (a, b) => { const o = D.catOrd || [], ca = o.indexOf(a.category_id), cb = o.indexOf(b.category_id); return (ca - cb) || (((D.cat || {})[a.id]?.sort || 0) - ((D.cat || {})[b.id]?.sort || 0)); };
 const sitem = id => E().items.find(i => i.id === id);
-const ficha = pid => E().recipes.filter(r => r.product_id === pid);
-const prontos = () => E().products.filter(p => p.active && p.kind !== 'combo' && !p.flavor_ok && !ficha(p.id).length);
-// lista única de itens de estoque: insumos, embalagens e produtos prontos (bebidas e doces)
-function ITENS() {
-  return [
-    ...E().items.filter(i => i.active && i.kind === 'insumo').map(x => ({ k: 'i:' + x.id, id: x.id, nome: x.name, un: x.unit, tipo: 'Insumos', est: Number(x.qty), min: x.min_qty == null ? null : Number(x.min_qty), custo: x.avg_cost == null ? null : Number(x.avg_cost) })),
-    ...E().items.filter(i => i.active && i.kind === 'embalagem').map(x => ({ k: 'i:' + x.id, id: x.id, nome: x.name, un: x.unit, tipo: 'Embalagens', est: Number(x.qty), min: x.min_qty == null ? null : Number(x.min_qty), custo: x.avg_cost == null ? null : Number(x.avg_cost) })),
-    ...prontos().map(x => ({ k: 'p:' + x.id, id: x.id, nome: nomeP(x), un: 'un', tipo: 'Bebidas e doces', est: x.stock, min: null, custo: x.cost == null ? null : Number(x.cost), prod: true }))];
+// quantas unidades de estoque do material existem em 1 "de" (null = não convertem)
+function fator(de, it) {
+  const b = it.unit; if (!de || de === b) return 1;
+  if (de === 'g' && b === 'kg') return 0.001; if (de === 'kg' && b === 'g') return 1000;
+  if (de === 'ml' && b === 'L') return 0.001; if (de === 'L' && b === 'ml') return 1000;
+  if (de === it.pack_unit && Number(it.pack_qty) > 0) return Number(it.pack_qty);
+  return null;
 }
-const itemK = k => ITENS().find(i => i.k === k);
+const unidadesDe = it => [...new Set([it.unit, ...(it.unit === 'kg' ? ['g'] : it.unit === 'g' ? ['kg'] : it.unit === 'L' ? ['ml'] : it.unit === 'ml' ? ['L'] : []), ...(it.pack_unit ? [it.pack_unit] : [])])];
+const unFicha = it => it.unit === 'kg' ? 'g' : it.unit === 'L' ? 'ml' : it.unit;
+const custoDe = it => it && it.avg_cost != null ? Number(it.avg_cost) : null;
+// linhas da ficha: todas (flv undefined), só as de todos os sabores (flv null) ou todos + o sabor
+const ficha = (pid, flv) => E().recipes.filter(r => r.product_id === pid && (flv === undefined || (r.flavor || '*') === '*' || r.flavor === flv));
+const prontos = () => E().products.filter(p => p.active && p.kind !== 'combo' && !p.flavor_ok && !ficha(p.id).length);
+const catS = id => (E().stock_categories || []).find(c => c.id === id);
 const nomeP = p => p.name + (p.size ? ' ' + p.size : '');
+const mat = (x, c) => ({ k: 'i:' + x.id, id: x.id, nome: x.name, un: x.unit, tipo: c.name, cat: c.id, est: Number(x.qty), min: x.min_qty == null ? null : Number(x.min_qty), custo: custoDe(x), ativo: x.active, x });
+// lista única para estoque e compras: materiais por categoria + produtos prontos (bebidas e doces)
+function ITENS(comInativos) {
+  const cats = E().stock_categories || [], its = [];
+  if (cats.length) { for (const c of cats.slice().sort((a, b) => a.sort - b.sort)) if (c.active || comInativos) for (const x of E().items.filter(i => i.category_id === c.id && (i.active || comInativos))) its.push(mat(x, c)); }
+  else for (const x of E().items.filter(i => i.active || comInativos)) its.push(mat(x, { id: x.kind, name: x.kind === 'insumo' ? 'Insumos' : 'Embalagens' }));
+  return [...its, ...prontos().map(x => ({ k: 'p:' + x.id, id: x.id, nome: nomeP(x), un: 'un', tipo: 'Bebidas e doces', est: x.stock, min: null, custo: x.cost == null ? null : Number(x.cost), prod: true, ativo: true }))];
+}
+const itemK = k => ITENS(true).find(i => i.k === k);
 const baixos = () => ITENS().filter(i => !i.prod && ((i.min != null && i.est < i.min) || i.est < 0));
-// custo de uma unidade: {prod, emb, pend[]}
-function custoUnit(pid, comQueijo) {
+const grupoCusto = it => it.kind === 'insumo' ? 'prod' : 'emb';
+// custo de uma unidade do produto: {prod, emb, pend[]}; flv = sabor (null = só a parte comum)
+function custoUnit(pid, comQueijo, flv = null) {
   const p = prod(pid), r = { prod: 0, emb: 0, pend: [] };
   if (!p) return r;
-  const fi = ficha(pid);
-  if (fi.length) {
-    for (const l of fi) { const it = sitem(l.item_id); if (!it) continue; if (it.avg_cost == null) { r.pend.push(it.name); continue; } r[it.kind === 'embalagem' ? 'emb' : 'prod'] += Number(l.qty) * Number(it.avg_cost); }
+  const fi = ficha(pid, flv);
+  if (ficha(pid).length) {
+    for (const l of fi) { const it = sitem(l.item_id); if (!it) continue; if (it.avg_cost == null) { r.pend.push(it.name); continue; } r[grupoCusto(it)] += Number(l.qty) * Number(it.avg_cost); }
   } else if (p.cost != null) r.prod += Number(p.cost); else r.pend.push(nomeP(p));
-  if (comQueijo && p.cheese_free_grams) { const q = sitem('queijo'); if (q && q.avg_cost != null) r.prod += p.cheese_free_grams / 1000 * Number(q.avg_cost); else r.pend.push('Queijo'); }
+  if (comQueijo && p.cheese_free_grams) { const q = sitem('queijo'); if (q && q.avg_cost != null) r.prod += p.cheese_free_grams * (fator('g', q) || 0.001) * Number(q.avg_cost); else r.pend.push('Queijo'); }
   return r;
 }
 const custoTot = c => c.prod + c.emb;
-// custo de uma linha de pedido (inclui o queijo incluso e os adicionais da própria linha)
+// custo de uma linha de pedido (inclui o sabor, o queijo incluso e os adicionais da própria linha)
 function custoLinha(l) {
-  const q = Number(l.quantity) || 0, c = custoUnit(l.product_id, l.with_cheese === true);
+  const q = Number(l.quantity) || 0, flv = l.flavor && typeof l.flavor === 'object' ? l.flavor.id : (l.flavor || null);
+  const c = custoUnit(l.product_id, l.with_cheese === true, flv);
   if (l.cheese && l.cheese.quantity > 0) { const a = custoUnit('adicional-queijo', false); c.prod += a.prod * l.cheese.quantity; c.emb += a.emb * l.cheese.quantity; c.pend.push(...a.pend); }
   return { prod: c.prod * q, emb: c.emb * q, pend: c.pend };
+}
+// materiais usados uma vez por pedido (sacola, lacre…)
+function custoPedido(modo) {
+  const m = modo === 'Entrega' || modo === 'entrega' ? 'entrega' : 'retirada', r = { emb: 0, pend: [], itens: [] };
+  for (const x of E().order_materials || []) if (x.mode === 'todos' || x.mode === m) {
+    const it = sitem(x.item_id); if (!it) continue; r.itens.push(it.name);
+    if (it.avg_cost == null) r.pend.push(it.name); else r.emb += Number(x.qty) * Number(it.avg_cost);
+  }
+  return r;
+}
+
+/* ---------- margens e preço sugerido ---------- */
+const GRUPOS = [['pipoca-sem-queijo', 'Pipocas sem queijo'], ['pipoca-com-queijo', 'Pipocas com queijo'], ['algodao', 'Algodão-doce'], ['bebidas', 'Refrigerantes'], ['adicionais', 'Adicionais'], ['combos', 'Combos']];
+function grupoDe(p, comQueijo) {
+  if (p.kind === 'combo') return 'combos'; if (p.flavor_ok) return comQueijo ? 'pipoca-com-queijo' : 'pipoca-sem-queijo';
+  if (p.category_id === 'bebidas') return 'bebidas'; if (p.category_id === 'adicionais' || p.kind === 'adicional') return 'adicionais';
+  if (p.category_id === 'algodao-doce') return 'algodao'; return null;
+}
+const alvo = (scope, ref) => (E().targets || []).find(t => t.scope === scope && t.ref === ref);
+function meta(p, comQueijo) {
+  const ref = p.id + (p.flavor_ok && comQueijo ? ':queijo' : ''), pr = alvo('produto', ref), g = grupoDe(p, comQueijo), gr = g ? alvo('grupo', g) : null;
+  const val = k => pr && pr[k] != null ? Number(pr[k]) : gr && gr[k] != null ? Number(gr[k]) : null;
+  return { desejada: val('desired'), minima: val('minimum'), proprio: !!pr, grupo: g, gNome: (GRUPOS.find(x => x[0] === g) || [])[1], gr, ref };
+}
+// situação da rentabilidade: c = {total, pend[]}
+function rentab(preco, c, mt) {
+  preco = Number(preco) || 0;
+  const sug = mt.desejada != null && mt.desejada < 100 ? c.total / (1 - mt.desejada / 100) : null;
+  if (c.pend.length) return { cls: 'neutro', rot: 'Custo parcial — margem pendente de validação', parcial: true, sug: null, lucro: null, mg: null };
+  const lucro = preco - c.total, mg = preco ? lucro / preco * 100 : 0;
+  const cls = lucro < 0 ? 'alerta' : mt.desejada == null ? 'neutro' : mg >= mt.desejada ? 'ok' : mt.minima == null ? 'pendente' : mg >= mt.minima ? 'pendente' : 'alerta';
+  const rot = lucro < 0 ? 'Prejuízo' : mt.desejada == null ? 'Sem meta' : cls === 'ok' ? 'Na meta' : cls === 'pendente' ? 'Abaixo da desejada' : 'Abaixo da mínima';
+  return { cls, rot, lucro, mg, sug };
+}
+const pctF = v => v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('pt-BR') + '%';
+const pct2 = v => v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+// custo para precificar uma pipoca: o sabor de maior custo (conservador)
+function custoPreco(p, comQueijo) {
+  const sab = p.flavor_ok && (E().flavors || []).length ? E().flavors.map(x => x.id) : [null];
+  let pior = null, nome = null;
+  for (const s of sab) { const c = custoUnit(p.id, comQueijo, s), t = { total: custoTot(c), pend: c.pend }; if (!pior || t.total > pior.total) { pior = t; nome = s; } }
+  return { ...pior, sabor: nome && sab.length > 1 && E().recipes.some(r => r.product_id === p.id && r.flavor && r.flavor !== '*') ? (E().flavors.find(x => x.id === nome) || {}).name : null };
 }
 
 /* ---------- períodos e resumo de vendas ---------- */
@@ -148,13 +208,16 @@ function janela(per) {
 }
 const divDe = o => o.mode === 'Entrega' ? 'delivery' : 'store';
 const valor = o => o.total != null ? Number(o.total) : totalItens(o.items);
+const taxaDe = o => { const F = E().finance || {}, v = /pix/i.test(o.payment || '') ? F.fee_pix : F.fee_card; return v == null ? null : Number(v); };
 function agrega(lista) {
-  const r = { bruta: 0, canc: 0, liquida: 0, cprod: 0, cemb: 0, qtd: 0, pend: new Set() };
+  const r = { bruta: 0, canc: 0, liquida: 0, cprod: 0, cemb: 0, taxas: 0, taxaPend: false, qtd: 0, pend: new Set() };
   for (const o of lista) {
     if (o.status === 'cancelado') { r.canc += valor(o); continue; }
     if (!PAGO.includes(o.status)) continue;
     r.liquida += valor(o); r.qtd++;
     for (const l of o.items || []) { const c = custoLinha(l); r.cprod += c.prod; r.cemb += c.emb; c.pend.forEach(x => r.pend.add(x)); }
+    const cp = custoPedido(o.mode); r.cemb += cp.emb; cp.pend.forEach(x => r.pend.add(x));
+    const tx = taxaDe(o); if (tx == null) r.taxaPend = true; else r.taxas += valor(o) * tx / 100;
   }
   r.bruta = r.liquida + r.canc; r.margem = r.liquida - r.cprod - r.cemb; r.ticket = r.qtd ? r.liquida / r.qtd : 0;
   return r;
@@ -182,6 +245,8 @@ function alertas() {
   baixos().forEach(i => a.push(['g', i.est < 0 ? `Conferir estoque de ${i.nome}` : `Repor ${i.nome}`, `${f.n(i.est)} ${UN[i.un]} em estoque${i.min != null ? ', mínimo ' + f.n(i.min) : ''}`, '#compras']));
   const sem = E().products.filter(p => p.active && p.kind !== 'combo' && (!p.available || p.stock === 0));
   if (sem.length) a.push(['b', `${sem.length} ${sem.length > 1 ? 'produtos fora' : 'produto fora'} do cardápio agora`, sem.map(nomeP).join(', '), '#produtos']);
+  if (D.E) { const vermelhos = E().products.filter(p => p.active && p.kind !== 'combo' && [false, ...(p.flavor_ok && p.cheese_free_grams ? [true] : [])].some(cq => rentab(p.price, custoPreco(p, cq), meta(p, cq)).cls === 'alerta'));
+    if (vermelhos.length) a.push(['r', `${vermelhos.length} ${vermelhos.length > 1 ? 'produtos abaixo' : 'produto abaixo'} da margem mínima`, vermelhos.map(nomeP).join(', '), '#produtos']); }
   const sc = E().items.filter(i => i.active && i.avg_cost == null);
   if (D.E && sc.length) a.push(['b', `${sc.length} ${sc.length > 1 ? 'itens' : 'item'} sem custo médio`, sc.map(i => i.name).join(', '), '#compras']);
   a.push(['b', 'Emissão de NFC-e desligada', 'aguarda certificado, credenciamento e contabilidade', '#fiscal']);
@@ -291,22 +356,28 @@ async function acaoPedido(b) {
 /* ---------- financeiro ---------- */
 function financeiro() {
   const R = resumo('mes'), d = R.por.delivery, s = R.por.store, t = R.t, pc = S.pct;
-  const hoje = D.agora.getDate(), mes = nomeMes();
-  $('finA').innerHTML = `Margem bruta de ${f.brl0(t.margem)} sobre ${f.brl0(t.liquida)} de receita líquida. O resultado líquido espera os tributos.<small>${mes[0].toUpperCase() + mes.slice(1)} de ${D.agora.getFullYear()}, dias 1 a ${hoje}. Pedidos com pagamento confirmado; custo pela ficha técnica, com o custo médio atual de cada item.${t.pend.size ? ' Custo pendente: ' + f.esc([...t.pend].join(', ')) + '.' : ''} Margem bruta não é lucro.</small>`;
+  const hoje = D.agora.getDate(), mes = nomeMes(), Mes = mes[0].toUpperCase() + mes.slice(1);
+  const mIni = `${D.agora.getFullYear()}-${String(D.agora.getMonth() + 1).padStart(2, '0')}-01`;
+  const desp = (E().expenses || []).filter(e => String(e.month).slice(0, 10) === mIni), soma = k => desp.filter(e => e.kind === k).reduce((a, e) => a + Number(e.amount), 0);
+  const dv = soma('variavel'), df = soma('fixa'), dt = soma('tributo'), F = E().finance || {};
+  const taxasOk = !d.taxaPend && !s.taxaPend;
+  const mc = t.margem - t.taxas - dv, liq = mc - df - dt;
+  $('finA').innerHTML = `Lucro bruto de ${f.brl0(t.margem)} sobre ${f.brl0(t.liquida)} de receita líquida.${taxasOk ? ` Margem de contribuição de ${f.brl0(mc)} e lucro líquido de ${f.brl0(liq)}.` : ' Faltam as taxas dos meios de pagamento para fechar o resultado.'}<small>${Mes} de ${D.agora.getFullYear()}, dias 1 a ${hoje}. Pedidos com pagamento confirmado; custo pela ficha técnica e pelos materiais por pedido, com o custo médio atual.${t.pend.size ? ' Custo pendente: ' + f.esc([...t.pend].join(', ')) + '.' : ''} Compras não entram aqui como despesa: o custo já vem de cada pedido vendido, para não descontar duas vezes.</small>`;
   const L = [
     ['Receita bruta de vendas', 'base', d.bruta, s.bruta], ['Cancelamentos', 'menos', d.canc, s.canc], ['Receita líquida', 'sub', d.liquida, s.liquida],
-    ['Custo dos produtos', 'menos', d.cprod, s.cprod, 'Insumos pela ficha técnica; bebidas e algodão-doce pelo custo médio.'], ['Custo das embalagens', 'menos', d.cemb, s.cemb], ['Margem bruta', 'sub', d.margem, s.margem],
-    ['Taxas dos meios de pagamento', 'menos', 'a lançar', 'a lançar'], ['Entregas cobradas dos clientes', 'mais', 0, null, 'Hoje a entrega é paga pelo cliente direto no app da Uber.'], ['Custo efetivo das entregas', 'menos', 0, null],
-    ['Tributos (conforme a contabilidade)', 'menos', 'a lançar', 'a lançar'], ['Despesas operacionais da empresa', 'menos', 'a lançar', null, null, true]];
+    ['Custo dos produtos (insumos)', 'menos', d.cprod, s.cprod, 'Pela ficha técnica; bebidas e algodão-doce pelo custo médio de compra.'], ['Embalagens e materiais', 'menos', d.cemb, s.cemb, 'Por produto (ficha) e por pedido (sacola, lacre…).'], ['Lucro bruto', 'sub', d.margem, s.margem],
+    ['Taxas dos meios de pagamento', 'menos', d.taxaPend ? 'a lançar' : d.taxas, s.taxaPend ? 'a lançar' : s.taxas, taxasOk ? `Pix ${pct2(F.fee_pix)} · cartão ${pct2(F.fee_card)}` : 'Informe as taxas abaixo.'],
+    ['Despesas variáveis', 'menos', dv, null, null, true], ['Margem de contribuição', 'sub', taxasOk ? d.margem - d.taxas : 'a lançar', taxasOk ? s.margem - s.taxas : 'a lançar', null, false, taxasOk ? mc : 'a lançar'],
+    ['Despesas fixas', 'menos', df, null, null, true], ['Tributos (DAS do MEI e outros)', 'menos', dt, null, null, true]];
   const base = [d.liquida, s.liquida], bt = t.liquida, fmt = v => (Math.round(v * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pf = (v, b) => b ? f.pct(v / b) : '—';
-  $('dre').innerHTML = `<thead><tr><th>${mes[0].toUpperCase() + mes.slice(1)} (R$)</th><th><i class="mk delivery"></i>Delivery</th><th><i class="mk store"></i>Store</th><th>Total</th></tr></thead><tbody>` + L.map(([r, tipo, a, b, nota, unico]) => {
+  $('dre').innerHTML = `<thead><tr><th>${Mes} (R$)</th><th><i class="mk delivery"></i>Delivery</th><th><i class="mk store"></i>Store</th><th>Total</th></tr></thead><tbody>` + L.map(([r, tipo, a, b, nota, unico, totX]) => {
     const si = tipo === 'menos' ? '(−) ' : tipo === 'mais' ? '(+) ' : tipo === 'sub' ? '= ' : '';
-    if (unico) return `<tr><td>${si}${r}<small>não rateadas entre as divisões</small></td><td colspan="2" class="q">—</td><td class="t q">a lançar</td></tr>`;
+    if (unico) return `<tr><td>${si}${r}<small>${nota || 'da empresa, não rateadas entre as divisões'}</small></td><td colspan="2" class="q">—</td><td class="t">${pc ? pf(a, bt) : fmt(a)}</td></tr>`;
     const c = (v, j) => v === null ? '<td class="q">—</td>' : typeof v === 'string' ? `<td class="q">${v}</td>` : `<td>${pc ? pf(v, base[j]) : fmt(v)}</td>`;
-    const tot = typeof a === 'string' ? 'a lançar' : (a || 0) + (b || 0);
+    const tot = totX !== undefined ? totX : typeof a === 'string' || typeof b === 'string' ? 'a lançar' : (a || 0) + (b || 0);
     return `<tr class="${tipo === 'sub' ? 'sub' : ''}"><td>${si}${r}${nota ? `<small>${nota}</small>` : ''}</td>${c(a, 0)}${c(b, 1)}<td class="t">${typeof tot === 'string' ? tot : pc ? pf(tot, bt) : fmt(tot)}</td></tr>`;
-  }).join('') + `<tr class="res"><td>= Resultado líquido<small>Aparece quando taxas, tributos e despesas do período estiverem lançados.</small></td><td colspan="3" class="q" style="text-align:right">incompleto: faltam taxas, tributos e despesas</td></tr></tbody>`;
+  }).join('') + `<tr class="res"><td>= Lucro líquido<small>Receita líquida − custos − taxas − despesas − tributos.</small></td><td colspan="2" class="q"></td><td class="t" style="text-align:right">${taxasOk ? (pc ? pf(liq, bt) : fmt(liq)) : 'incompleto: faltam as taxas'}</td></tr></tbody>`;
   const hojeD = dia0(D.agora), sem = [3, 2, 1, 0].map(k => { const fimS = addD(hojeD, 1 - 7 * k), iniS = addD(fimS, -7); const e = agrega(D.vendas.filter(o => { const x = new Date(o.created_at); return x >= iniS && x < fimS; })).liquida; const sa = E().purchases.filter(c => { const x = new Date(c.purchased_on + 'T12:00:00'); return x >= iniS && x < fimS; }).reduce((a, c) => a + Number(c.total), 0); return { s: `${iniS.getDate()}/${iniS.getMonth() + 1}–${addD(fimS, -1).getDate()}/${addD(fimS, -1).getMonth() + 1}`, e, sa }; });
   const mx = Math.max(...sem.flatMap(x => [x.e, x.sa]), 1);
   $('fluxo').innerHTML = sem.map(x => `<div title="${x.s}: entradas ${f.brl0(x.e)}, saídas ${f.brl0(x.sa)}"><i style="height:${x.e / mx * 100}%"></i><i class="s" style="height:${x.sa / mx * 100}%"></i></div>`).join('');
@@ -317,6 +388,47 @@ function financeiro() {
   const ini = new Date(D.agora.getFullYear(), D.agora.getMonth(), 1), cm = E().purchases.filter(c => new Date(c.purchased_on + 'T12:00:00') >= ini);
   $('pag').innerHTML = cm.length ? cm.slice(0, 8).map(c => `<li class="sl"><span>${f.esc(c.supplier || 'Compra sem fornecedor')}<small>${new Date(c.purchased_on + 'T12:00:00').toLocaleDateString('pt-BR')} · ${(c.lines || []).length} ${(c.lines || []).length === 1 ? 'item' : 'itens'}</small></span><b>${f.brl(c.total)}</b></li>`).join('') : '<li class="sl"><span>Nenhuma compra registrada neste mês.<small>Registre em Compras e entradas.</small></span></li>';
   $('pagT').textContent = f.brl0(cm.reduce((a, c) => a + Number(c.total), 0));
+  // meta e configurações
+  if (!$('metaB').contains(document.activeElement)) {
+    const ga = F.goal_amount == null ? null : Number(F.goal_amount), gp = F.goal_pct == null ? null : Number(F.goal_pct);
+    const alvoR = Math.max(ga || 0, gp != null ? bt * gp / 100 : 0), prog = alvoR && taxasOk ? Math.max(0, Math.min(1, liq / alvoR)) : null;
+    const val = v => v == null ? '' : f.dec(v, 2).replace('.', ',');
+    $('metaB').innerHTML = `<h2>Meta de lucro líquido <span>${Mes}</span></h2>
+      ${alvoR ? `<div class="metaV"><b>${taxasOk ? f.brl0(liq) : '—'}</b> de ${f.brl0(alvoR)}${prog != null ? ` · ${f.pct(prog)}` : ''}</div><div class="bar"><i style="width:${(prog || 0) * 100}%;background:${prog >= 1 ? 'var(--ok)' : 'var(--gold)'}"></i></div><p class="sim" style="margin:6px 0 12px">${ga != null ? 'Meta em reais: ' + f.brl0(ga) : ''}${ga != null && gp != null ? ' · ' : ''}${gp != null ? `Meta em %: ${pctF(gp)} da receita líquida (${f.brl0(bt * gp / 100)})` : ''}. Vale a maior.</p>` : '<p class="sim">Defina a meta em reais, em % da receita líquida, ou as duas.</p>'}
+      <form id="finF" class="fxg">
+        <label class="fxc">Meta mensal (R$)<input type="text" inputmode="decimal" name="goal_amount" value="${val(ga)}" placeholder="—"></label>
+        <label class="fxc">Meta (% da receita líquida)<input type="text" inputmode="decimal" name="goal_pct" value="${val(gp)}" placeholder="—"></label>
+        <label class="fxc">Taxa do Pix (%)<input type="text" inputmode="decimal" name="fee_pix" value="${val(F.fee_pix)}" placeholder="ex.: 0"><small>do seu banco ou maquininha</small></label>
+        <label class="fxc">Taxa do cartão de débito (%)<input type="text" inputmode="decimal" name="fee_card" value="${val(F.fee_card)}" placeholder="ex.: 1,99"></label>
+        <div class="ac" style="grid-column:1/-1;margin-top:0"><button class="btn pri" type="submit">Salvar meta e taxas</button></div>
+      </form>`;
+  }
+  if (!$('despB').contains(document.activeElement)) {
+    const K = { fixa: 'Fixa', variavel: 'Variável', tributo: 'Tributo' };
+    $('despB').innerHTML = `<h2>Despesas de ${mes} <span>${f.brl0(df + dv + dt)}</span></h2>
+      <ul class="lista conta">${desp.length ? desp.map(e => `<li class="sl"><span>${f.esc(e.description)}<small>${K[e.kind]}</small></span><span class="dsp"><b>${f.brl(e.amount)}</b><button class="qi" data-dx="${e.id}" aria-label="Excluir despesa ${f.esc(e.description)}">✕</button></span></li>`).join('') : '<li class="sl"><span>Nenhuma despesa lançada neste mês.<small>Ex.: aluguel, energia, gás, DAS do MEI, internet.</small></span></li>'}</ul>
+      <form id="despF" class="fxg" style="margin-top:12px">
+        <label class="fxc" style="grid-column:1/-1">Descrição<input type="text" name="description" maxlength="80" autocomplete="off" placeholder="ex.: Energia elétrica"></label>
+        <label class="fxc">Valor (R$)<input type="text" inputmode="decimal" name="amount"></label>
+        <label class="fxc">Tipo<select name="kind"><option value="fixa">Fixa (aluguel, internet…)</option><option value="variavel">Variável (gás, entregas…)</option><option value="tributo">Tributo (DAS do MEI…)</option></select></label>
+        <p class="erroC" id="despErr" role="alert" style="grid-column:1/-1;margin:0"></p>
+        <div class="ac" style="grid-column:1/-1;margin-top:0"><button class="btn" type="submit">Lançar despesa</button></div>
+      </form>`;
+  }
+}
+async function salvarFinanceiro(e) {
+  e.preventDefault(); const F = e.target.elements, d = {};
+  for (const k of ['goal_amount', 'goal_pct', 'fee_pix', 'fee_card']) { const v = num(F[k].value); if (v != null && !(v >= 0)) return toast('Use números iguais ou maiores que zero.'); if (k !== 'goal_amount' && v != null && v >= (k === 'goal_pct' ? 100 : 50)) return toast('Confira as porcentagens.'); d[k] = v; }
+  try { await rpc('admin_finance_save', { p_data: d }); toast('Meta e taxas salvas'); document.activeElement.blur(); await carregarGestao(); }
+  catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); toast(x.message); }
+}
+async function lancarDespesa(e) {
+  e.preventDefault(); const F = e.target.elements, v = num(F.amount.value), ds = F.description.value.trim();
+  if (ds.length < 2) return ($('despErr').textContent = 'Informe a descrição.');
+  if (!(v >= 0) || v === null) return ($('despErr').textContent = 'Informe o valor.');
+  const mIni = `${D.agora.getFullYear()}-${String(D.agora.getMonth() + 1).padStart(2, '0')}-01`;
+  try { await rpc('admin_expense_add', { p_data: { month: mIni, description: ds, amount: v, kind: F.kind.value } }); toast('Despesa lançada'); document.activeElement.blur(); await carregarGestao(); }
+  catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); $('despErr').textContent = x.message; }
 }
 
 /* ---------- fiscal ---------- */
@@ -385,11 +497,17 @@ async function carregarFiscal() {
 /* ---------- produtos e estoque ---------- */
 const catNome = id => (E().categories.find(c => c.id === id) || {}).name || id;
 const linhaEst = i => { const u = UN[i.un], b = (i.min != null && i.est < i.min) || i.est < 0;
-  return `<li class="le"><span class="ln"><b>${f.esc(i.nome)}</b><small>${i.prod ? 'esgota na loja ao chegar a zero' : i.min != null ? 'mínimo ' + f.n(i.min) + ' ' + u : 'sem mínimo definido'} · custo por ${u}</small></span>
-   <label>Estoque (${u})<input type="text" inputmode="decimal" data-est="${i.k}" value="${i.est == null ? '' : f.dec(i.est, 3).replace('.', ',')}" placeholder="${i.prod ? 'livre' : '0'}" aria-label="Estoque de ${f.esc(i.nome)}"></label>
-   ${i.prod ? '<label>Mínimo<input type="text" disabled value="—" aria-label="Mínimo não se aplica"></label>' : `<label>Mínimo<input type="text" inputmode="decimal" data-min="${i.k}" value="${i.min == null ? '' : f.dec(i.min, 3).replace('.', ',')}" placeholder="—" aria-label="Estoque mínimo de ${f.esc(i.nome)}"></label>`}
-   <label>Custo médio R$<input type="text" inputmode="decimal" data-cm="${i.k}" value="${i.custo == null ? '' : f.dec(i.custo, 2).replace('.', ',')}" placeholder="pendente" aria-label="Custo médio de ${f.esc(i.nome)}"></label>
-   ${i.est === 0 && i.prod ? '<span class="st alerta">Esgotado</span>' : b ? `<span class="st alerta">${i.est < 0 ? 'Conferir' : 'Repor'}</span>` : i.custo == null ? '<span class="st pendente">Sem custo</span>' : '<span class="st ok">Ok</span>'}<button class="btn sm" data-entra="${i.k}" aria-label="Registrar compra de ${f.esc(i.nome)}">Compra</button></li>`; };
+  const pac = i.x && i.x.pack_unit ? ` · compra em ${i.x.pack_unit} de ${f.n(i.x.pack_qty)} ${u}` : '';
+  return `<li class="le${i.ativo ? '' : ' inat'}"><span class="ln"><b>${f.esc(i.nome)}</b><small>${i.prod ? 'esgota na loja ao chegar a zero' : i.min != null ? 'mínimo ' + f.n(i.min) + ' ' + u : 'sem mínimo definido'} · custo por ${u}${pac}</small></span>
+   <label>Estoque (${u})<input type="text" inputmode="decimal" data-est="${i.k}" value="${i.est == null ? '' : f.dec(i.est, 3).replace('.', ',')}" placeholder="${i.prod ? 'livre' : '0'}" aria-label="Estoque de ${f.esc(i.nome)}" ${i.ativo ? '' : 'disabled'}></label>
+   ${i.prod ? '<label>Mínimo<input type="text" disabled value="—" aria-label="Mínimo não se aplica"></label>' : `<label>Mínimo<input type="text" inputmode="decimal" data-min="${i.k}" value="${i.min == null ? '' : f.dec(i.min, 3).replace('.', ',')}" placeholder="—" aria-label="Estoque mínimo de ${f.esc(i.nome)}" ${i.ativo ? '' : 'disabled'}></label>`}
+   <label>Custo médio R$<input type="text" inputmode="decimal" data-cm="${i.k}" value="${i.custo == null ? '' : f.dec(i.custo, 4).replace('.', ',')}" placeholder="pendente" aria-label="Custo médio de ${f.esc(i.nome)}" ${i.ativo ? '' : 'disabled'}></label>
+   ${!i.ativo ? '<span class="st neutro">Inativo</span>' : i.est === 0 && i.prod ? '<span class="st alerta">Esgotado</span>' : b ? `<span class="st alerta">${i.est < 0 ? 'Conferir' : 'Repor'}</span>` : i.custo == null ? '<span class="st pendente">Sem custo</span>' : '<span class="st ok">Ok</span>'}
+   <span class="bts">${i.ativo ? `<button class="btn sm" data-entra="${i.k}" aria-label="Registrar compra de ${f.esc(i.nome)}">Compra</button>` : ''}${i.prod ? '' : `<button class="btn sm lin" data-mat="${i.id}" aria-label="Editar ${f.esc(i.nome)}, ver histórico">Editar</button>`}</span></li>`; };
+function chipMargem(p, comQueijo) {
+  const c = custoPreco(p, comQueijo), mt = meta(p, comQueijo), r = rentab(p.price, c, mt);
+  return { c, mt, r, html: r.parcial ? `<span class="st neutro" title="${r.rot}">Custo parcial</span>` : `<span class="st ${r.cls}" title="${r.rot}">${pctF(r.mg)}</span>` };
+}
 function produtos() {
   const ps = E().products.filter(p => p.active && p.kind !== 'combo').sort(ordem);
   const cats = ['Todas', ...new Set(ps.map(p => catNome(p.category_id)))];
@@ -397,71 +515,249 @@ function produtos() {
   $('cat').innerHTML = cats.map(c => `<button data-c="${f.esc(c)}" aria-pressed="${S.cat === c}">${f.esc(c.replace(/^Pipocas Premium$/, 'Pipocas'))}</button>`).join('');
   const q = S.busca.toLowerCase(), vis = ps.filter(p => (S.cat === 'Todas' || catNome(p.category_id) === S.cat) && (!q || nomeP(p).toLowerCase().includes(q)));
   const fora = ps.filter(p => !p.available || p.stock === 0).length, bx = baixos().length;
-  $('prA').innerHTML = D.E ? `${ps.length - fora} de ${ps.length} produtos à venda agora<small>${fora} fora do cardápio e ${bx} ${bx === 1 ? 'item' : 'itens'} de estoque abaixo do mínimo.</small>` : 'Carregando…';
-  $('prT').innerHTML = `<thead><tr><th>Produto</th><th class="r">Preço</th><th class="r">Custo</th><th class="r">Margem bruta un.</th><th class="r">Vendidos 30 dias</th><th>À venda</th><th>Ficha técnica</th></tr></thead><tbody>` + (vis.length ? vis.map(p => {
-    const pip = !!p.flavor_ok, sq = custoUnit(p.id, false), cq = custoUnit(p.id, true), c = custoTot(pip ? cq : sq), mg = p.price - c, pend = (pip ? cq : sq).pend.length, sem = p.stock === 0;
-    const custoTxt = pend && !c ? '<span class="sim">pendente</span>' : pip ? `${f.brl(custoTot(sq))} sem queijo<br>${f.brl(c)} com queijo${pend ? '<br><span class="sim">+ pendente</span>' : ''}` : f.brl(c) + (pend ? '<br><span class="sim">+ pendente</span>' : '');
-    return `<tr><td><span class="pt">${imgDe(p) ? `<img src="${f.esc(imgDe(p))}" alt="" width="44" height="44" loading="lazy">` : '<span></span>'}<span><b>${f.esc(nomeP(p))}</b><small>${f.esc(catNome(p.category_id).replace(/^Pipocas Premium$/, 'Pipocas'))}${p.stock != null ? ' · ' + p.stock + ' em estoque' : ''}</small></span></span></td><td class="r">${f.brl(p.price)}</td><td class="r">${custoTxt}</td><td class="r">${pend && !c ? '—' : `${f.brl(mg)} <span class="sim">(${f.pct(p.price ? mg / p.price : 0)}${pip ? ', com queijo' : ''})</span>`}</td><td class="r">${E().sold_30d[p.id] || 0}</td><td><label class="sw"><input type="checkbox" data-p="${p.id}" ${p.available && !sem ? 'checked' : ''} ${sem ? 'disabled' : ''} aria-label="${f.esc(nomeP(p))} à venda">${sem ? '<span class="st alerta">sem estoque</span>' : ''}</label></td><td>${ficha(p.id).length || pip ? `<button class="btn sm" data-fi="${p.id}" aria-label="Ficha técnica de ${f.esc(nomeP(p))}">Ver ficha</button>` : `<button class="btn sm" data-entra="p:${p.id}" aria-label="Registrar compra de ${f.esc(nomeP(p))}">Compra</button>`}</td></tr>`;
-  }).join('') : `<tr><td colspan="7"><p class="vazio">${D.E ? 'Nenhum produto com esse nome. Confira a busca ou escolha outra categoria.' : 'Carregando…'}</p></td></tr>`) + '</tbody>';
-  $('emb').innerHTML = ITENS().filter(i => i.tipo === 'Embalagens').map(linhaEst).join(''); $('ins').innerHTML = ITENS().filter(i => i.tipo === 'Insumos').map(linhaEst).join('');
+  const abaixo = ps.filter(p => [false, ...(p.flavor_ok && p.cheese_free_grams ? [true] : [])].some(cq => ['alerta', 'pendente'].includes(chipMargem(p, cq).r.cls))).length;
+  $('prA').innerHTML = D.E ? `${ps.length - fora} de ${ps.length} produtos à venda agora<small>${fora} fora do cardápio, ${bx} ${bx === 1 ? 'material' : 'materiais'} abaixo do mínimo e ${abaixo} ${abaixo === 1 ? 'produto' : 'produtos'} abaixo da margem desejada.</small>` : 'Carregando…';
+  $('prT').innerHTML = `<thead><tr><th>Produto</th><th class="r">Preço</th><th class="r">Custo</th><th class="r">Margem bruta un.</th><th>Rentabilidade</th><th class="r">Vendidos 30 dias</th><th>À venda</th><th>Ficha técnica</th></tr></thead><tbody>` + (vis.length ? vis.map(p => {
+    const pip = !!p.flavor_ok && !!p.cheese_free_grams, sq = chipMargem(p, false), cq = pip ? chipMargem(p, true) : null, sem = p.stock === 0;
+    const custoTxt = c => c.pend.length && !c.total ? '<span class="sim">pendente</span>' : f.brl(c.total) + (c.pend.length ? '<br><span class="sim">+ pendente</span>' : '');
+    const mgTxt = x => x.r.parcial ? '<span class="sim">pendente</span>' : `${f.brl(x.r.lucro)}`;
+    const meta1 = x => x.mt.desejada == null ? '<small class="sim">sem meta</small>' : `<small class="sim">meta ${pctF(x.mt.desejada)}${x.mt.minima != null ? ' · mín. ' + pctF(x.mt.minima) : ''}</small>`;
+    return `<tr><td><span class="pt">${imgDe(p) ? `<img src="${f.esc(imgDe(p))}" alt="" width="44" height="44" loading="lazy">` : '<span></span>'}<span><b>${f.esc(nomeP(p))}</b><small>${f.esc(catNome(p.category_id).replace(/^Pipocas Premium$/, 'Pipocas'))}${p.stock != null ? ' · ' + p.stock + ' em estoque' : ''}</small></span></span></td><td class="r">${f.brl(p.price)}</td>
+      <td class="r">${pip ? `${custoTxt(sq.c)} <span class="sim">sem queijo</span><br>${custoTxt(cq.c)} <span class="sim">com queijo</span>` : custoTxt(sq.c)}</td>
+      <td class="r">${pip ? `${mgTxt(sq)}<br>${mgTxt(cq)}` : mgTxt(sq)}</td>
+      <td><span class="rtb">${pip ? `<span>${sq.html} ${meta1(sq)}</span><span>${cq.html} ${meta1(cq)}</span>` : `<span>${sq.html} ${meta1(sq)}</span>`}</span>${(sq.r.parcial || (cq && cq.r.parcial)) ? '<small class="sim parc">Custo parcial — margem pendente de validação</small>' : ''}</td>
+      <td class="r">${E().sold_30d[p.id] || 0}</td><td><label class="sw"><input type="checkbox" data-p="${p.id}" ${p.available && !sem ? 'checked' : ''} ${sem ? 'disabled' : ''} aria-label="${f.esc(nomeP(p))} à venda">${sem ? '<span class="st alerta">sem estoque</span>' : ''}</label></td><td>${ficha(p.id).length || p.flavor_ok ? `<button class="btn sm" data-fi="${p.id}" aria-label="Ficha técnica de ${f.esc(nomeP(p))}">Ver ficha</button>` : `<button class="btn sm" data-fi="${p.id}" aria-label="Precificação de ${f.esc(nomeP(p))}">Precificar</button>`}</td></tr>`;
+  }).join('') : `<tr><td colspan="8"><p class="vazio">${D.E ? 'Nenhum produto com esse nome. Confira a busca ou escolha outra categoria.' : 'Carregando…'}</p></td></tr>`) + '</tbody>';
+  // categorias de materiais
+  const cats2 = (E().stock_categories || []).slice().sort((a, b) => a.sort - b.sort), todos = ITENS(true).filter(i => !i.prod);
+  $('cats').innerHTML = cats2.length ? cats2.map((c, j) => {
+    const its = todos.filter(i => i.cat === c.id), at = its.filter(i => i.ativo), ina = its.filter(i => !i.ativo);
+    return `<div class="bloco cat${c.active ? '' : ' inat'}"><h2>${f.esc(c.name)} <span>${c.active ? KIND[c.kind] : 'categoria inativa'}</span></h2>
+      <div class="catBts"><button class="btn sm" data-novomat="${c.id}" ${c.active ? '' : 'disabled'}>+ Adicionar item</button><button class="btn sm lin" data-cated="${c.id}">Editar categoria</button>
+        <button class="qi" data-catmv="${c.id}" data-d="-1" ${j ? '' : 'disabled'} aria-label="Subir ${f.esc(c.name)}">↑</button><button class="qi" data-catmv="${c.id}" data-d="1" ${j < cats2.length - 1 ? '' : 'disabled'} aria-label="Descer ${f.esc(c.name)}">↓</button></div>
+      <ul class="lista">${at.map(linhaEst).join('') || '<li><span class="sim">Nenhum material nesta categoria. Use "+ Adicionar item".</span></li>'}</ul>
+      ${ina.length ? `<details class="inats"><summary>Inativos (${ina.length})</summary><ul class="lista">${ina.map(linhaEst).join('')}</ul></details>` : ''}</div>`;
+  }).join('') : '<div class="bloco"><p class="vazio">Falta instalar a atualização de materiais no Supabase.</p></div>';
+  porPedido(); margensGrupo();
 }
-let fichaEd = null; // { pid, linhas: Map(item -> qty) }
+/* materiais usados uma vez por pedido */
+let ppEd = null, ppSujo = false;
+function porPedido() {
+  if (!D.E) return;
+  if (!ppEd || !ppSujo) ppEd = (E().order_materials || []).map(m => { const it = sitem(m.item_id); const u = m.unit_used || (it ? unFicha(it) : 'un'); return { id: m.item_id, mode: m.mode, q: it ? String(Math.round(Number(m.qty) / (fator(u, it) || 1) * 1000) / 1000).replace('.', ',') : String(m.qty), u }; });
+  const its = ITENS().filter(i => !i.prod), ce = custoPedido('Entrega'), cr = custoPedido('Retirada na loja');
+  $('porPed').innerHTML = `<h2>Materiais por pedido <span>usados uma vez em cada pedido</span></h2>
+    <p class="sim" style="margin:0 0 10px">Ex.: uma sacola para levar três pipocas conta uma vez só. Saem do estoque quando o pagamento é confirmado.</p>
+    <div class="ppL">${ppEd.map((l, k) => { const it = sitem(l.id); return `<div class="ppR"><label>Material<select data-pp="${k}" data-c="id"><option value="">Escolha</option>${its.map(i => `<option value="${i.id}" ${i.id === l.id ? 'selected' : ''}>${f.esc(i.nome)}</option>`).join('')}</select></label>
+      <label>Quando<select data-pp="${k}" data-c="mode">${[['todos', 'Todos os pedidos'], ['entrega', 'Só entrega'], ['retirada', 'Só retirada']].map(([v, t]) => `<option value="${v}" ${v === l.mode ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Quantidade<input type="text" inputmode="decimal" data-pp="${k}" data-c="q" value="${f.esc(l.q)}"></label>
+      <label>Unidade<select data-pp="${k}" data-c="u">${(it ? unidadesDe(it) : ['un']).map(u => `<option value="${u}" ${u === l.u ? 'selected' : ''}>${UN[u]}</option>`).join('')}</select></label>
+      <button type="button" class="qi" data-pprm="${k}" aria-label="Tirar material ${k + 1}">✕</button></div>`; }).join('') || '<p class="sim">Nenhum material por pedido.</p>'}</div>
+    <div class="addF"><button type="button" class="btn sm lin" id="ppMais">+ Adicionar material</button><button type="button" class="btn sm pri" id="ppSalva">Salvar materiais por pedido</button></div>
+    <p class="sim" style="margin:6px 0 0">Custo por pedido: entrega ${f.brl(ce.emb)}${ce.pend.length ? ' + pendente' : ''} · retirada ${f.brl(cr.emb)}${cr.pend.length ? ' + pendente' : ''}.</p>`;
+}
+async function salvarPorPedido(b) {
+  const out = [];
+  for (const [k, l] of ppEd.entries()) {
+    if (!l.id && !l.q) continue; const it = sitem(l.id), q = num(l.q);
+    if (!it) return toast(`Escolha o material da linha ${k + 1}.`);
+    if (!(q > 0)) return toast(`Informe a quantidade da linha ${k + 1}.`);
+    const fa = fator(l.u, it); if (fa == null) return toast(`A unidade da linha ${k + 1} não converte para ${UN[it.unit]}.`);
+    out.push({ item_id: it.id, mode: l.mode, qty: String(Math.round(q * fa * 10000) / 10000), unit_used: l.u });
+  }
+  b.disabled = true;
+  try { await rpc('admin_order_materials_save', { p_lines: out }); ppEd = null; ppSujo = false; toast('Materiais por pedido salvos'); await carregarGestao(); }
+  catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); toast(e.message); b.disabled = false; }
+}
+/* margens desejada e mínima por grupo */
+function margensGrupo() {
+  if (!D.E || $('margG').contains(document.activeElement)) return;
+  $('margG').innerHTML = `<h2>Margens por grupo <span>sugestões iniciais, editáveis</span></h2>
+    <div class="scroll" tabindex="0" role="region" aria-label="Margens por grupo"><table class="tab mgT"><thead><tr><th>Grupo</th><th class="r">Desejada (%)</th><th class="r">Mínima (%)</th></tr></thead><tbody>${GRUPOS.map(([g, n]) => { const a = alvo('grupo', g) || {};
+      return `<tr><td>${n}</td><td class="r"><input type="text" inputmode="decimal" data-mg="${g}" data-c="desired" value="${a.desired == null ? '' : f.dec(a.desired, 2).replace('.', ',')}" placeholder="—" aria-label="Margem desejada de ${n}"></td><td class="r"><input type="text" inputmode="decimal" data-mg="${g}" data-c="minimum" value="${a.minimum == null ? '' : f.dec(a.minimum, 2).replace('.', ',')}" placeholder="—" aria-label="Margem mínima de ${n}"></td></tr>`; }).join('')}</tbody></table></div>
+    <p class="sim" style="margin:8px 0 0">Margem bruta (%) = (preço − custo direto) ÷ preço × 100. Cada produto pode ter a sua na ficha técnica. Nenhum preço muda sozinho.</p>`;
+}
+async function salvarMargemGrupo(t) {
+  const g = t.dataset.mg, a = alvo('grupo', g) || {}, linha = t.closest('tr');
+  const d = num(linha.querySelector('[data-c=desired]').value), m = num(linha.querySelector('[data-c=minimum]').value);
+  if ((d != null && !(d >= 0 && d < 100)) || (m != null && !(m >= 0 && m < 100))) { toast('Use margens entre 0% e 99%.'); return margensGrupo(); }
+  try { await rpc('admin_price_target_save', { p_scope: 'grupo', p_ref: g, p_desired: d, p_minimum: m }); toast('Margens do grupo salvas; indicadores recalculados'); await carregarGestao(); }
+  catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); toast(e.message); }
+}
+
+/* ---------- gaveta: categoria ---------- */
+function categoriaEd(id) {
+  const c = id ? catS(id) : null, n = c ? ITENS(true).filter(i => i.cat === id && !i.prod).length : 0;
+  abrir(`<button class="x" data-a="fechar" aria-label="Fechar">✕</button><span class="st info">${c ? 'Categoria' : 'Nova categoria'}</span><h2>${c ? f.esc(c.name) : 'Nova categoria de materiais'}</h2>
+    <form id="catF" class="fxg">
+      <label class="fxc" style="grid-column:1/-1">Nome<input type="text" name="name" maxlength="40" value="${c ? f.esc(c.name) : ''}" required autocomplete="off"><small>Ex.: Materiais de entrega, Etiquetas, Ingredientes do caramelo</small></label>
+      <label class="fxc" style="grid-column:1/-1">Tipo de custo<select name="kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${(c ? c.kind : 'consumo') === k ? 'selected' : ''}>${v}</option>`).join('')}</select><small>Insumos entram no custo dos produtos; embalagens e materiais de consumo, no custo das embalagens e materiais.</small></label>
+      ${c ? `<label class="fxk"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> Categoria ativa</label>` : ''}
+      <p class="erroC" id="catErr" role="alert" style="grid-column:1/-1"></p>
+      <div class="ac" style="grid-column:1/-1"><button class="btn pri" type="submit">${c ? 'Salvar categoria' : 'Criar categoria'}</button><button class="btn" type="button" data-a="fechar">Cancelar</button>
+      ${c ? (n ? `<span class="sim">${n} ${n === 1 ? 'material' : 'materiais'} nesta categoria: para excluir, transfira ou exclua os materiais antes, ou inative a categoria.</span>` : `<button class="btn" type="button" data-a="catdel" data-c="${c.id}">Excluir categoria</button>`) : ''}</div>
+    </form>`);
+  $('catF').onsubmit = async e => {
+    e.preventDefault(); const F = e.target.elements, d = { name: F.name.value.trim(), kind: F.kind.value }; if (c) d.active = F.active.checked;
+    if (d.name.length < 2) return ($('catErr').textContent = 'Informe o nome da categoria.');
+    try { const r = await rpc('admin_stock_category_save', { p_id: c ? c.id : null, p_data: d }); toast(c ? 'Categoria salva' : 'Categoria criada'); fechar(); await carregarGestao(); }
+    catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); $('catErr').textContent = x.message; }
+  };
+}
+/* ---------- gaveta: material ---------- */
+function materialEd(id, catPadrao) {
+  const it = id ? sitem(id) : null, ligado = it && (E().linked || []).includes(it.id), cats = (E().stock_categories || []).slice().sort((a, b) => a.sort - b.sort);
+  abrir(`<button class="x" data-a="fechar" aria-label="Fechar">✕</button><span class="st info">${it ? 'Material' : 'Novo material'}</span><h2>${it ? f.esc(it.name) : 'Adicionar item'}</h2>
+    ${it ? `<p class="sim" style="margin:0">Em estoque: ${f.n(it.qty)} ${UN[it.unit]} · custo médio ${it.avg_cost == null ? 'pendente' : f.brl(it.avg_cost) + ' por ' + UN[it.unit]}. Quantidade e custo se ajustam na lista ou por uma compra.</p>` : '<p class="sim" style="margin:0">O material entra com estoque zero e custo pendente. Registre a primeira compra ou digite a contagem e o custo na lista.</p>'}
+    <form id="matF" class="fxg">
+      <label class="fxc" style="grid-column:1/-1">Nome<input type="text" name="name" maxlength="60" value="${it ? f.esc(it.name) : ''}" required autocomplete="off"><small>Ex.: Sacolinha, Etiqueta adesiva, Lacre de segurança, Guardanapo, Açúcar</small></label>
+      <label class="fxc">Categoria<select name="category_id">${cats.filter(c => c.active || (it && c.id === it.category_id)).map(c => `<option value="${c.id}" ${(it ? it.category_id : catPadrao) === c.id ? 'selected' : ''}>${f.esc(c.name)}</option>`).join('')}</select><small>${it ? 'Trocar aqui transfere o material de categoria.' : '&nbsp;'}</small></label>
+      <label class="fxc">Unidade de estoque e custo<select name="unit" ${ligado ? 'disabled' : ''}>${Object.keys(UNL).map(u => `<option value="${u}" ${(it ? it.unit : 'un') === u ? 'selected' : ''}>${UNL[u]}</option>`).join('')}</select><small>${ligado ? 'Não muda depois de ter histórico ou estar numa ficha.' : 'Como o material é contado e usado.'}</small></label>
+      <label class="fxc">Embalagem de compra<select name="pack_unit"><option value="">Nenhuma (compra na própria unidade)</option>${PACOTES.map(u => `<option value="${u}" ${it && it.pack_unit === u ? 'selected' : ''}>${UNL[u]}</option>`).join('')}</select><small>Ex.: pacote com 100 sacolinhas</small></label>
+      <label class="fxc">Unidades por embalagem<input type="text" inputmode="decimal" name="pack_qty" value="${it && it.pack_qty != null ? f.dec(it.pack_qty, 3).replace('.', ',') : ''}" placeholder="—"><small>quantas unidades de estoque vêm em cada uma</small></label>
+      <label class="fxc">Estoque mínimo<input type="text" inputmode="decimal" name="min_qty" value="${it && it.min_qty != null ? f.dec(it.min_qty, 3).replace('.', ',') : ''}" placeholder="sem alerta"><small>abaixo disso aparece "Repor"</small></label>
+      ${it ? `<label class="fxk"><input type="checkbox" name="active" ${it.active ? 'checked' : ''}> Material ativo (inativo não aparece nas compras, fichas e alertas)</label>` : ''}
+      <p class="erroC" id="matErr" role="alert" style="grid-column:1/-1"></p>
+      <div class="ac" style="grid-column:1/-1"><button class="btn pri" type="submit">${it ? 'Salvar material' : 'Adicionar item'}</button><button class="btn" type="button" data-a="fechar">Cancelar</button>
+        ${it ? (ligado ? '<span class="sim">Tem histórico ou está numa ficha: pode ser inativado, não excluído.</span>' : `<button class="btn" type="button" data-a="matdel" data-c="${it.id}">Excluir material</button>`) : ''}</div>
+    </form>${it ? `<h3 style="margin:24px 0 8px;font-size:16px">Histórico</h3><div id="matH" class="sim">Carregando…</div>` : ''}`);
+  $('matF').onsubmit = async e => {
+    e.preventDefault(); const F = e.target.elements, pu = F.pack_unit.value, pq = num(F.pack_qty.value), mn = num(F.min_qty.value);
+    const d = { name: F.name.value.trim(), category_id: F.category_id.value, pack_unit: pu || null, pack_qty: pu ? pq : null, min_qty: mn };
+    if (!ligado) d.unit = F.unit.value;
+    if (d.name.length < 2) return ($('matErr').textContent = 'Informe o nome do material.');
+    if (pu && !(pq > 0)) return ($('matErr').textContent = `Informe quantas unidades vêm em cada ${pu}.`);
+    if (pu && PACOTES.includes(d.unit || it.unit)) return ($('matErr').textContent = 'Com unidade de estoque em pacote, caixa, fardo ou rolo, deixe a embalagem de compra em "Nenhuma".');
+    if (mn != null && !(mn >= 0)) return ($('matErr').textContent = 'O mínimo é um número igual ou maior que zero.');
+    try {
+      if (it) { d.active = F.active.checked; await rpc('admin_stock_item_save', { p_id: it.id, p_changes: d }); toast('Material salvo'); }
+      else { await rpc('admin_stock_item_create', { p_data: d }); toast('Material adicionado: já aparece nas compras e nas fichas técnicas'); }
+      fechar(); await carregarGestao();
+    } catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); $('matErr').textContent = x.message; }
+  };
+  if (it) rpc('admin_stock_item_history', { p_id: it.id }).then(r => {
+    const MOT = { compra: 'Compra', pedido: 'Pedido pago', cancelamento: 'Pedido cancelado', ajuste: 'Ajuste manual' }, ms = r.moves || [];
+    if (!$('matH')) return;
+    $('matH').innerHTML = ms.length ? `<div class="scroll" tabindex="0" role="region" aria-label="Histórico do material"><table class="tab"><thead><tr><th>Quando</th><th>Motivo</th><th class="r">Quantidade</th><th class="r">Fica</th><th class="r">Custo médio</th></tr></thead><tbody>${ms.map(m => `<tr><td>${new Date(m.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${MOT[m.reason] || m.reason}${m.supplier ? ' · ' + f.esc(m.supplier) : ''}${m.note ? ' · ' + f.esc(m.note) : ''}${m.qty_entered != null && m.unit_used && m.unit_used !== it.unit ? `<br><small>${f.n(m.qty_entered)} ${UN[m.unit_used] || m.unit_used} por ${f.brl(m.paid)}</small>` : ''}</td><td class="r">${Number(m.delta) > 0 ? '+' : ''}${f.n(m.delta)} ${UN[it.unit]}</td><td class="r">${m.qty_after == null ? '' : f.n(m.qty_after)}</td><td class="r">${m.cost_after == null ? '' : f.brl(m.cost_after)}</td></tr>`).join('')}</tbody></table></div>` : 'Nenhuma movimentação ainda.';
+  }).catch(x => { if ($('matH')) $('matH').textContent = x.message; });
+}
+async function excluirAlgo(b, nome, args, msg) {
+  if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Confirmar exclusão'; b.classList.add('pri'); return; }
+  b.disabled = true;
+  try { await rpc(nome, args); toast(msg); fechar(); await carregarGestao(); }
+  catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); toast(x.message); b.disabled = false; }
+}
+
+/* ---------- gaveta: ficha técnica, precificação e rentabilidade ---------- */
+let fichaEd = null;
 function fichaTec(pid, manter) {
   const p = prod(pid); if (!p) return;
-  if (!manter) fichaEd = { pid, linhas: new Map(ficha(pid).sort((a, b) => E().items.findIndex(i => i.id === a.item_id) - E().items.findIndex(i => i.id === b.item_id)).map(r => [r.item_id, Number(r.qty)])), custos: {} };
-  const pip = !!p.flavor_ok, qj = sitem('queijo'), qc = qj ? custoFicha('queijo') : null;
-  const ln = ([k, q]) => { const it = sitem(k), u = UN[it.unit], cu = custoFicha(k); return `<tr><td>${f.esc(it.name)}</td><td class="r"><input type="text" inputmode="decimal" data-fk="${k}" value="${f.dec(q, 4).replace('.', ',')}" aria-label="Quantidade de ${f.esc(it.name)} em ${UNL[it.unit]}"> ${u} <button class="tira" data-a="ftira" data-k="${k}" aria-label="Tirar ${f.esc(it.name)} da ficha">✕</button></td><td class="r"><input type="text" inputmode="decimal" data-fc="${k}" value="${cu == null ? '' : f.dec(cu, 2).replace('.', ',')}" placeholder="pendente" aria-label="Custo médio de ${f.esc(it.name)}, em reais por ${u}"></td><td class="r">${cu == null ? '—' : f.brl(q * cu)}</td></tr>`; };
-  const faltam = E().items.filter(i => i.active && !fichaEd.linhas.has(i.id));
-  abrir(`<button class="x" data-a="fechar" aria-label="Fechar">✕</button><span class="st info">Ficha técnica</span><h2>${f.esc(nomeP(p))}</h2><p class="sim" style="margin:0">Preço ${f.brl(p.price)}. Quantidade e custo médio editáveis: o custo médio vale para o item em todo o painel. Kg e litros com vírgula (90 g = 0,09 kg).</p>
-    <div class="scroll" style="margin-top:14px"><table class="tab ficha"><thead><tr><th>Item</th><th class="r">Quantidade</th><th class="r">Custo médio</th><th class="r">Na unidade</th></tr></thead><tbody>${[...fichaEd.linhas].map(ln).join('')}
-    ${pip && p.cheese_free_grams ? `<tr><td>Queijo frito incluso<br><small class="sim">só quando o cliente escolhe "com queijo"</small></td><td class="r ro">${p.cheese_free_grams} g<br><small>gramatura do cardápio</small></td><td class="r">${qj ? `<input type="text" inputmode="decimal" data-fc="queijo" data-g="${p.cheese_free_grams}" value="${qc == null ? '' : f.dec(qc, 2).replace('.', ',')}" placeholder="pendente" aria-label="Custo médio do queijo, em reais por kg"> /kg` : '—'}</td><td class="r">${qc == null ? '—' : f.brl(p.cheese_free_grams / 1000 * qc)}</td></tr>` : ''}</tbody></table></div>
-    <div class="addF"><select id="fAdd" aria-label="Item para adicionar à ficha"><option value="">Adicionar item à ficha…</option>${faltam.map(i => `<option value="${i.id}">${f.esc(i.name)} (${UN[i.unit]})</option>`).join('')}</select></div>
-    ${pip ? '<p class="sim">Salgada, caramelo e meio a meio usam a mesma ficha. O adicional de queijo tem ficha própria (100 g de queijo). Os itens saem do estoque quando o pagamento do pedido é confirmado.</p>' : ''}
+  const sabores = p.flavor_ok ? (E().flavors || []) : [];
+  if (!manter) fichaEd = { pid, custos: {}, mg: {}, linhas: ficha(pid).sort((a, b) => E().items.findIndex(i => i.id === a.item_id) - E().items.findIndex(i => i.id === b.item_id)).map(r => { const it = sitem(r.item_id), u = r.unit_used && fator(r.unit_used, it) ? r.unit_used : unFicha(it); return { id: r.item_id, flv: r.flavor || '*', u, q: Math.round(Number(r.qty) / fator(u, it) * 10000) / 10000 }; }) };
+  const qj = sitem('queijo'), qc = qj ? custoFicha('queijo') : null, temFicha = fichaEd.linhas.length || p.flavor_ok;
+  const ln = (l, k) => { const it = sitem(l.id), cu = custoFicha(l.id), fa = fator(l.u, it) || 0;
+    return `<tr><td>${f.esc(it.name)}${sabores.length ? `<br><select data-fl="${k}" aria-label="Sabor de ${f.esc(it.name)}"><option value="*">Todos os sabores</option>${sabores.map(s => `<option value="${s.id}" ${l.flv === s.id ? 'selected' : ''}>Só ${f.esc(s.name.replace(/\s*\(.*\)$/, '').toLowerCase())}</option>`).join('')}</select>` : ''}</td>
+      <td class="r"><input type="text" inputmode="decimal" data-fq="${k}" value="${String(l.q).replace('.', ',')}" aria-label="Quantidade de ${f.esc(it.name)}"><select data-fu="${k}" aria-label="Unidade de ${f.esc(it.name)}">${unidadesDe(it).map(u => `<option value="${u}" ${u === l.u ? 'selected' : ''}>${UN[u]}</option>`).join('')}</select><button class="tira" data-a="ftira" data-k="${k}" aria-label="Tirar ${f.esc(it.name)} da ficha">✕</button></td>
+      <td class="r"><input type="text" inputmode="decimal" data-fc="${l.id}" value="${cu == null ? '' : f.dec(cu, 4).replace('.', ',')}" placeholder="pendente" aria-label="Custo médio de ${f.esc(it.name)}, em reais por ${UN[it.unit]}"><small class="ro">/${UN[it.unit]}</small></td>
+      <td class="r" data-fv="${k}">${cu == null ? '—' : f.brl(l.q * fa * cu)}</td></tr>`; };
+  const cats = (E().stock_categories || []).slice().sort((a, b) => a.sort - b.sort).filter(c => c.active);
+  const usados = new Set(fichaEd.linhas.map(l => l.id + '|' + l.flv));
+  const opts = cats.map(c => { const its = E().items.filter(i => i.active && i.category_id === c.id && !usados.has(i.id + '|*')); return its.length ? `<optgroup label="${f.esc(c.name)}">${its.map(i => `<option value="${i.id}">${f.esc(i.name)} (${UN[i.unit]})</option>`).join('')}</optgroup>` : ''; }).join('');
+  abrir(`<button class="x" data-a="fechar" aria-label="Fechar">✕</button><span class="st info">Ficha técnica</span><h2>${f.esc(nomeP(p))}</h2><p class="sim" style="margin:0">Preço ${f.brl(p.price)}. Quantidade em qualquer unidade compatível (g ou kg, ml ou L, unidade ou embalagem). O custo médio vale para o material em todo o painel.</p>
+    ${temFicha ? `<div class="scroll" style="margin-top:14px"><table class="tab ficha"><thead><tr><th>Material</th><th class="r">Quantidade usada</th><th class="r">Custo médio</th><th class="r">Custo</th></tr></thead><tbody>${fichaEd.linhas.map(ln).join('')}
+    ${p.flavor_ok && p.cheese_free_grams ? `<tr><td>Queijo frito incluso<br><small class="sim">só quando o cliente escolhe "com queijo"</small></td><td class="r ro">${p.cheese_free_grams} g<br><small>gramatura do cardápio</small></td><td class="r">${qj ? `<input type="text" inputmode="decimal" data-fc="queijo" data-g="${p.cheese_free_grams}" value="${qc == null ? '' : f.dec(qc, 4).replace('.', ',')}" placeholder="pendente" aria-label="Custo médio do queijo, em reais por ${UN[qj.unit]}"><small class="ro">/${UN[qj.unit]}</small>` : '—'}</td><td class="r" data-fvq>${qc == null ? '—' : f.brl(p.cheese_free_grams * (fator('g', qj) || 0.001) * qc)}</td></tr>` : ''}</tbody></table></div>
+    <div class="addF"><select id="fAdd" aria-label="Material para adicionar à ficha"><option value="">+ Adicionar material à ficha…</option>${opts}</select></div>` : `<p class="sim" style="margin:14px 0 0">Produto comprado pronto: o custo vem do custo médio das compras (${p.cost == null ? 'pendente' : f.brl(p.cost)}).</p>`}
     <div id="fVar">${varFicha()}</div>
-    <div class="ac"><button class="btn pri" data-a="fsalva" data-p="${pid}">Salvar ficha</button><button class="btn" data-a="fechar">Cancelar</button></div>`);
+    <h3 style="margin:22px 0 4px;font-size:16px">Precificação e rentabilidade</h3>
+    <div id="fPre">${precoFicha()}</div>
+    <div class="ac"><button class="btn pri" data-a="fsalva" data-p="${pid}">Salvar ficha e margens</button><button class="btn" data-a="fechar">Cancelar</button></div>`);
+  $('gav').classList.add('larga');
 }
-const custoFicha = k => fichaEd.custos[k] !== undefined ? fichaEd.custos[k] : (sitem(k) && sitem(k).avg_cost != null ? Number(sitem(k).avg_cost) : null);
+const custoFicha = k => fichaEd && fichaEd.custos[k] !== undefined ? fichaEd.custos[k] : custoDe(sitem(k));
+// custo pela ficha em edição: sabor flv (null = só comum)
+function custoEd(flv, comQueijo) {
+  const p = prod(fichaEd.pid); let c = 0, pend = [];
+  if (!fichaEd.linhas.length && !p.flavor_ok) return { total: p.cost == null ? 0 : Number(p.cost), pend: p.cost == null ? [nomeP(p)] : [] };
+  for (const l of fichaEd.linhas) { if (l.flv !== '*' && l.flv !== flv) continue; const it = sitem(l.id), v = custoFicha(l.id), fa = fator(l.u, it); if (v == null) pend.push(it.name); else c += (Number(l.q) || 0) * (fa || 0) * v; }
+  if (comQueijo && p.cheese_free_grams) { const qj = sitem('queijo'), v = custoFicha('queijo'); if (v == null || !qj) pend.push('Queijo'); else c += p.cheese_free_grams * (fator('g', qj) || 0.001) * v; }
+  return { total: c, pend: [...new Set(pend)] };
+}
 function varFicha() {
-  const p = prod(fichaEd.pid), pip = !!p.flavor_ok;
-  let c = 0, pend = false; for (const [k, q] of fichaEd.linhas) { const v = custoFicha(k); if (v == null) pend = true; else c += q * v; }
-  const qc = sitem('queijo') ? custoFicha('queijo') : null, qv = pip && p.cheese_free_grams && qc != null ? p.cheese_free_grams / 1000 * qc : 0;
-  const adic = prod('adicional-queijo'); let ad = 0;
-  if (adic) for (const r of ficha('adicional-queijo')) { const v = custoFicha(r.item_id); if (v != null) ad += Number(r.qty) * v; }
-  return (pip ? `<div class="var"><div>Sem queijo<b>${f.brl(c)}</b>margem ${f.pct((p.price - c) / p.price)}</div><div>Com queijo frito incluso<b>${f.brl(c + qv)}</b>margem ${f.pct((p.price - c - qv) / p.price)}</div><div>Com queijo + adicional de 100 g<b>${f.brl(c + qv + ad)}</b>vende por ${f.brl(p.price + (adic ? Number(adic.price) : 0))}</div></div>`
-    : `<div class="var"><div>Custo por unidade<b>${f.brl(c)}</b>margem ${f.pct((p.price - c) / p.price)}</div></div>`)
-    + (pend ? '<p class="sim">Itens com custo pendente não entram na soma. Informe o custo ou registre uma compra.</p>' : '');
+  const p = prod(fichaEd.pid), adic = prod('adicional-queijo');
+  let ad = 0; if (adic) for (const r of ficha('adicional-queijo', null)) { const v = custoFicha(r.item_id); if (v != null) ad += Number(r.qty) * v; }
+  const ped = custoPedido('Entrega'), pedR = custoPedido('Retirada na loja');
+  const nota = (ped.itens.length || pedR.itens.length) ? `<p class="sim">Por pedido (fora desta ficha, contam uma vez em cada pedido): entrega ${f.brl(ped.emb)}, retirada ${f.brl(pedR.emb)}.</p>` : '';
+  if (!p.flavor_ok) { const c = custoEd(null, false); return `<div class="var"><div>Custo direto por unidade<b>${f.brl(c.total)}</b>${c.pend.length ? 'custo parcial' : 'margem ' + f.pct((p.price - c.total) / p.price)}</div></div>` + nota; }
+  const sab = (E().flavors || []);
+  const cel = c => `<td class="r">${f.brl(c.total)}${c.pend.length ? '<br><small class="sim">+ pendente</small>' : ''}</td>`;
+  return `<div class="scroll" style="margin-top:12px" tabindex="0" role="region" aria-label="Custo por sabor"><table class="tab"><thead><tr><th>Sabor</th><th class="r">Sem queijo</th><th class="r">Com queijo incluso</th><th class="r">Com queijo + adicional 100 g</th></tr></thead><tbody>${sab.map(s => { const a = custoEd(s.id, false), b = custoEd(s.id, true); return `<tr><td>${f.esc(s.name.replace(/\s*\(.*\)$/, ''))}</td>${cel(a)}${cel(b)}${cel({ total: b.total + ad, pend: b.pend })}</tr>`; }).join('')}</tbody></table></div>
+    <p class="sim" style="margin:4px 0 0">Preço igual em todos os sabores; com o adicional a venda passa a ${f.brl(Number(p.price) + (adic ? Number(adic.price) : 0))}.</p>` + nota;
+}
+function precoFicha() {
+  const p = prod(fichaEd.pid), linhas = p.flavor_ok && p.cheese_free_grams ? [[false, 'Sem queijo'], [true, 'Com queijo']] : [[false, nomeP(p)]];
+  const sab = p.flavor_ok ? (E().flavors || []).map(s => s.id) : [null], porSabor = E().recipes.some(x => x.product_id === p.id && x.flavor && x.flavor !== '*') || fichaEd.linhas.some(l => l.flv !== '*');
+  return linhas.map(([cq, rot]) => {
+    let pior = null, ps = null; for (const s of sab) { const c = custoEd(s, cq); if (!pior || c.total > pior.total) { pior = c; ps = s; } }
+    const mt0 = meta(p, cq), ed = fichaEd.mg[mt0.ref] || {}, mt = { ...mt0, desejada: ed.d !== undefined ? ed.d : mt0.desejada, minima: ed.m !== undefined ? ed.m : mt0.minima };
+    const r = rentab(p.price, pior, mt), sug = pior.pend.length || mt.desejada == null || mt.desejada >= 100 ? null : pior.total / (1 - mt.desejada / 100);
+    const gtx = k => mt0.gr && mt0.gr[k] != null ? `grupo ${mt0.gNome}: ${pctF(mt0.gr[k])}` : mt0.gNome ? `grupo ${mt0.gNome}: sem valor` : 'sem grupo';
+    const vale = k => { const v = ed[k === 'desired' ? 'd' : 'm']; if (v !== undefined) return v == null ? '' : String(v).replace('.', ','); const pr = alvo('produto', mt0.ref); return pr && pr[k] != null ? f.dec(pr[k], 2).replace('.', ',') : ''; };
+    const nomeS = ps && porSabor ? (E().flavors.find(x => x.id === ps) || {}).name : null;
+    return `<div class="preC"><div class="preH"><b>${f.esc(rot)}</b>${nomeS ? `<small>custo do sabor mais caro: ${f.esc(nomeS.replace(/\s*\(.*\)$/, ''))}</small>` : ''}<span class="st ${r.cls}">${r.parcial ? 'Custo parcial' : r.rot}</span></div>
+      <dl class="preN"><div><dt>Preço atual</dt><dd>${f.brl(p.price)}</dd></div><div><dt>Custo direto</dt><dd>${f.brl(pior.total)}${pior.pend.length ? ' <small>parcial</small>' : ''}</dd></div><div><dt>Lucro bruto</dt><dd>${r.parcial ? '—' : f.brl(r.lucro)}</dd></div><div><dt>Margem atual</dt><dd>${r.parcial ? 'pendente' : pctF(r.mg)}</dd></div></dl>
+      <div class="preI"><label>Margem desejada (%)<input type="text" inputmode="decimal" data-pm="${mt0.ref}" data-k="d" value="${vale('desired')}" placeholder="${mt0.gr && mt0.gr.desired != null ? f.dec(mt0.gr.desired, 2).replace('.', ',') : '—'}"><small>${gtx('desired')}</small></label>
+        <label>Margem mínima (%)<input type="text" inputmode="decimal" data-pm="${mt0.ref}" data-k="m" value="${vale('minimum')}" placeholder="${mt0.gr && mt0.gr.minimum != null ? f.dec(mt0.gr.minimum, 2).replace('.', ',') : '—'}"><small>${gtx('minimum')}</small></label>
+        <div class="preS"><span>Preço sugerido</span><b>${sug == null ? '—' : f.brl(sug)}</b>${sug == null ? '' : sug < p.price - 0.005 ? '<small>o preço atual já passa da meta</small>' : sug > p.price + 0.005 ? '<small>acima do preço atual</small>' : '<small>igual ao preço atual</small>'}</div>
+        ${sug != null && Math.abs(sug - p.price) >= 0.01 ? `<button class="btn sm" data-a="aplica" data-v="${Math.round(sug * 100) / 100}">Aplicar preço sugerido</button>` : '<span></span>'}</div></div>`;
+  }).join('') + `${linhas.some(([cq]) => custoEd(null, cq).pend.length) || fichaEd.linhas.some(l => custoFicha(l.id) == null) ? '<p class="sim parc">Custo parcial — margem pendente de validação. Informe o custo médio dos materiais pendentes.</p>' : ''}
+    <p class="sim">Lucro bruto = preço − custo direto. Margem = lucro bruto ÷ preço. Preço sugerido = custo direto ÷ (1 − margem desejada ÷ 100). Campos vazios seguem o grupo. Aplicar o preço sugerido muda o preço da loja e só acontece depois da sua confirmação.</p>`;
 }
 async function salvarFicha(b) {
-  const pid = b.dataset.p, linhas = {};
-  for (const [k, q] of fichaEd.linhas) { if (!Number.isFinite(q) || q < 0) return toast('Confira as quantidades da ficha.'); if (q > 0) linhas[k] = String(Math.round(q * 10000) / 10000); }
+  const pid = b.dataset.p, p = prod(pid), out = [];
+  for (const l of fichaEd.linhas) { const it = sitem(l.id), fa = fator(l.u, it), q = Number(l.q); if (!Number.isFinite(q) || q < 0 || fa == null) return toast('Confira as quantidades e unidades da ficha.'); if (q > 0) out.push({ item_id: l.id, flavor: l.flv, qty: String(Math.round(q * fa * 1e6) / 1e6), unit_used: l.u }); }
   for (const [k, v] of Object.entries(fichaEd.custos)) if (v != null && (!Number.isFinite(v) || v < 0)) return toast('Confira os custos médios.');
+  for (const [ref, x] of Object.entries(fichaEd.mg)) { const d = x.d !== undefined ? x.d : null, m = x.m !== undefined ? x.m : null; if ((d != null && !(d >= 0 && d < 100)) || (m != null && !(m >= 0 && m < 100))) return toast('Use margens entre 0% e 99%.'); }
   b.disabled = true;
   try {
-    await rpc('admin_recipe_save', { p_product: pid, p_lines: linhas });
-    for (const [k, v] of Object.entries(fichaEd.custos)) { const it = sitem(k); if (it && (it.avg_cost == null ? v != null : Math.abs(Number(it.avg_cost) - v) >= 0.005)) await rpc('admin_stock_item_save', { p_id: k, p_changes: { avg_cost: v } }); }
-    toast('Ficha técnica salva; custos e margens atualizados'); fechar(); await carregarGestao();
+    if (fichaEd.linhas.length || ficha(pid).length) await rpc('admin_recipe_save', { p_product: pid, p_lines: out });
+    for (const [k, v] of Object.entries(fichaEd.custos)) { const it = sitem(k); if (it && (it.avg_cost == null ? v != null : v == null || Math.abs(Number(it.avg_cost) - v) >= 0.00005)) await rpc('admin_stock_item_save', { p_id: k, p_changes: { avg_cost: v } }); }
+    for (const [ref, x] of Object.entries(fichaEd.mg)) { const pr = alvo('produto', ref) || {}; const d = x.d !== undefined ? x.d : (pr.desired ?? null), m = x.m !== undefined ? x.m : (pr.minimum ?? null); await rpc('admin_price_target_save', { p_scope: 'produto', p_ref: ref, p_desired: d, p_minimum: m }); }
+    toast('Ficha técnica e margens salvas; custos e indicadores recalculados'); fechar(); await carregarGestao();
   } catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); toast(e.message); b.disabled = false; }
+}
+async function aplicarPreco(b) {
+  const p = prod(fichaEd.pid), v = Number(b.dataset.v);
+  if (!b.dataset.ok) { b.dataset.ok = 1; b.classList.add('pri'); b.textContent = `Confirmar: preço na loja de ${f.brl(p.price)} para ${f.brl(v)}`; return; }
+  b.disabled = true;
+  try { await rpc('admin_update_product', { p_id: p.id, p_changes: { price: v } }); toast(`Preço de ${nomeP(p)} na loja: ${f.brl(v)}`); await carregarGestao(); fichaTec(p.id, true); }
+  catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); toast(e.message); b.disabled = false; }
 }
 
 /* ---------- compras e entradas ---------- */
-let cLin = [{ id: '', q: '', v: '' }];
+let cLin = [{ id: '', q: '', v: '', u: '' }];
 const hojeISO = () => { const d = D.agora; return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const brl4 = v => v == null ? '—' : Math.abs(v) < 1 && v !== 0 ? 'R$ ' + (Math.round(v * 10000) / 10000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : f.brl(v);
 function compras() {
   const ini = new Date(D.agora.getFullYear(), D.agora.getMonth(), 1), cm = E().purchases.filter(c => new Date(c.purchased_on + 'T12:00:00') >= ini);
   const tot = cm.reduce((a, c) => a + Number(c.total), 0), valorEst = ITENS().reduce((a, i) => a + Math.max(Number(i.est) || 0, 0) * (i.custo || 0), 0);
   $('coA').innerHTML = `${cm.length} ${cm.length === 1 ? 'compra registrada' : 'compras registradas'} em ${nomeMes()}, ${f.brl0(tot)} pagos` + `<small>Valor parado em estoque, pelo custo médio: ${f.brl0(valorEst)}. Cada compra atualiza a quantidade e o custo médio do item.</small>`;
   if (!$('cD').value) $('cD').value = hojeISO();
-  const grupos = ['Insumos', 'Embalagens', 'Bebidas e doces'], L = ITENS();
-  const opt = sel => '<option value="">Escolha o item</option>' + grupos.map(g => `<optgroup label="${g}">${L.filter(i => i.tipo === g).map(i => `<option value="${i.k}" ${i.k === sel ? 'selected' : ''}>${f.esc(i.nome)} (${UN[i.un]})</option>`).join('')}</optgroup>`).join('');
-  $('cLinhas').innerHTML = cLin.map((l, k) => { const it = l.id && itemK(l.id), q = num(l.q), v = num(l.v), cu = q > 0 && v >= 0 && v !== null ? v / q : null, base = it ? Math.max(Number(it.est) || 0, 0) : 0, nm = it && cu != null ? (it.custo == null || !base ? cu : (base * it.custo + v) / (base + q)) : null;
-    return `<div class="linhaC"><label>Item<select id="cI${k}" data-k="${k}" data-c="id">${opt(l.id)}</select></label><label>Quantidade${it ? ` (${UN[it.un]})` : ''}<input id="cQ${k}" type="text" inputmode="decimal" data-k="${k}" data-c="q" value="${f.esc(l.q)}"></label><label>Valor pago (R$)<input id="cV${k}" type="text" inputmode="decimal" data-k="${k}" data-c="v" value="${f.esc(l.v)}"></label><button type="button" class="rm" data-rm="${k}" aria-label="Remover item" ${cLin.length < 2 ? 'disabled' : ''}>✕</button>
-      <span class="cu">${it ? `Em estoque: ${it.est == null ? 'não controlado' : f.n(it.est) + ' ' + UN[it.un]} · custo médio atual ${it.custo == null ? 'pendente' : f.brl(it.custo)}` : 'Escolha o item, a quantidade e o valor total pago.'}${cu != null ? ` · nesta compra <b>${f.brl(cu)}</b> por ${UN[it.un]} · novo custo médio <b>${f.brl(nm)}</b>` : ''}</span></div>`; }).join('');
+  const L = ITENS(), grupos = [...new Set(L.map(i => i.tipo))];
+  const opt = sel => '<option value="">Escolha o item</option>' + grupos.map(g => `<optgroup label="${f.esc(g)}">${L.filter(i => i.tipo === g).map(i => `<option value="${i.k}" ${i.k === sel ? 'selected' : ''}>${f.esc(i.nome)} (${UN[i.un]})</option>`).join('')}</optgroup>`).join('');
+  $('cLinhas').innerHTML = cLin.map((l, k) => {
+    const it = l.id && itemK(l.id), us = it ? (it.prod ? ['un'] : unidadesDe(it.x)) : [], u = it ? (us.includes(l.u) ? l.u : (it.x && it.x.pack_unit) || it.un) : '';
+    if (it) l.u = u;
+    const fa = it ? (it.prod ? 1 : fator(u, it.x)) : null, q = num(l.q), v = num(l.v), qb = q > 0 && fa ? q * fa : null;
+    const cu = qb && v != null && v >= 0 ? v / qb : null, base = it ? Math.max(Number(it.est) || 0, 0) : 0, nm = it && cu != null ? (it.custo == null || !base ? cu : (base * it.custo + v) / (base + qb)) : null;
+    const conv = it && u !== it.un && fa ? ` · 1 ${UN[u]} = ${f.n(fa)} ${UN[it.un]}` : '';
+    return `<div class="linhaC lc4"><label>Item<select id="cI${k}" data-k="${k}" data-c="id">${opt(l.id)}</select></label><label>Quantidade<input id="cQ${k}" type="text" inputmode="decimal" data-k="${k}" data-c="q" value="${f.esc(l.q)}"></label><label>Unidade<select id="cU${k}" data-k="${k}" data-c="u" ${it ? '' : 'disabled'}>${(us.length ? us : ['un']).map(x => `<option value="${x}" ${x === u ? 'selected' : ''}>${UNL[x]}</option>`).join('')}</select></label><label>Valor pago (R$)<input id="cV${k}" type="text" inputmode="decimal" data-k="${k}" data-c="v" value="${f.esc(l.v)}"></label><button type="button" class="rm" data-rm="${k}" aria-label="Remover item" ${cLin.length < 2 ? 'disabled' : ''}>✕</button>
+      <span class="cu">${it ? `Em estoque: ${it.est == null ? 'não controlado' : f.n(it.est) + ' ' + UN[it.un]} · custo médio atual ${it.custo == null ? 'pendente' : brl4(it.custo) + ' por ' + UN[it.un]}${conv}` : 'Escolha o item, a quantidade, a unidade e o valor total pago.'}${cu != null ? ` · nesta compra <b>${brl4(cu)}</b> por ${UN[it.un]} · novo custo médio <b>${brl4(nm)}</b>` : ''}</span></div>`; }).join('');
   $('cTot').textContent = f.brl(cLin.reduce((a, l) => a + (num(l.v) || 0), 0));
   $('cEst').innerHTML = L.map(linhaEst).join('');
   const nome = l => l.item_id ? (sitem(l.item_id) || {}).name || l.item_id : prod(l.product_id) ? nomeP(prod(l.product_id)) : l.product_id;
   const un = l => l.item_id ? UN[(sitem(l.item_id) || {}).unit] || '' : 'un.';
   const linhas = E().purchases.flatMap(c => (c.lines || []).map(l => ({ c, l })));
-  $('cHist').innerHTML = `<thead><tr><th>Data</th><th>Fornecedor</th><th>Item</th><th class="r">Quantidade</th><th class="r">Valor pago</th><th class="r">Custo unitário</th></tr></thead><tbody>` + (linhas.length ? linhas.map(({ c, l }) => `<tr><td>${new Date(c.purchased_on + 'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${f.esc(c.supplier || '—')}</td><td>${f.esc(nome(l))}</td><td class="r">${f.n(l.qty)} ${un(l)}</td><td class="r">${f.brl(l.paid)}</td><td class="r">${f.brl(Number(l.paid) / Number(l.qty))}</td></tr>`).join('') : '<tr><td colspan="6"><p class="vazio">Nenhuma compra registrada ainda. Use o formulário acima.</p></td></tr>') + '</tbody>';
+  $('cHist').innerHTML = `<thead><tr><th>Data</th><th>Fornecedor</th><th>Item</th><th class="r">Quantidade</th><th class="r">Valor pago</th><th class="r">Custo unitário</th></tr></thead><tbody>` + (linhas.length ? linhas.map(({ c, l }) => `<tr><td>${new Date(c.purchased_on + 'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${f.esc(c.supplier || '—')}</td><td>${f.esc(nome(l))}</td><td class="r">${l.unit_used && l.qty_entered != null && UN[l.unit_used] !== un(l) ? `${f.n(l.qty_entered)} ${UN[l.unit_used]} <span class="sim">(${f.n(l.qty)} ${un(l)})</span>` : `${f.n(l.qty)} ${un(l)}`}</td><td class="r">${f.brl(l.paid)}</td><td class="r">${brl4(Number(l.paid) / Number(l.qty))} <span class="sim">/${un(l)}</span></td></tr>`).join('') : '<tr><td colspan="6"><p class="vazio">Nenhuma compra registrada ainda. Use o formulário acima.</p></td></tr>') + '</tbody>';
 }
 async function salvarCompra() {
   const forn = $('cF').value.trim(), d = $('cD').value, ok = [];
@@ -471,26 +767,26 @@ async function salvarCompra() {
     if (!(q > 0)) return ($('cErr').textContent = `Informe a quantidade da linha ${k + 1}.`);
     if (v == null || !(v >= 0)) return ($('cErr').textContent = `Informe o valor pago na linha ${k + 1}.`);
     if (it.prod && !Number.isInteger(q)) return ($('cErr').textContent = `Bebidas e doces entram em unidades inteiras (linha ${k + 1}).`);
-    ok.push(it.prod ? { product_id: it.id, qty: q, paid: v } : { item_id: it.id, qty: q, paid: v });
+    ok.push(it.prod ? { product_id: it.id, qty: q, paid: v } : { item_id: it.id, qty: q, paid: v, unit: l.u || it.un });
   }
   if (!forn) return ($('cErr').textContent = 'Informe o fornecedor.');
   if (!d) return ($('cErr').textContent = 'Informe a data da compra.');
   $('cErr').textContent = ''; const bt = $('cForm').querySelector('button[type=submit]'); bt.disabled = true;
-  try { await rpc('admin_purchase_add', { p_data: { supplier: forn, date: d, lines: ok } }); toast(`Compra salva: ${ok.length} ${ok.length > 1 ? 'itens' : 'item'} no estoque, custo médio atualizado`); cLin = [{ id: '', q: '', v: '' }]; $('cF').value = ''; await carregarGestao(); }
+  try { await rpc('admin_purchase_add', { p_data: { supplier: forn, date: d, lines: ok } }); toast(`Compra salva: ${ok.length} ${ok.length > 1 ? 'itens' : 'item'} no estoque, custo médio e margens atualizados`); cLin = [{ id: '', q: '', v: '', u: '' }]; $('cF').value = ''; await carregarGestao(); }
   catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); $('cErr').textContent = e.message; }
   bt.disabled = false;
 }
 async function salvarEstoque(t) {
   const k = t.dataset.est || t.dataset.cm || t.dataset.min, it = itemK(k); if (!it) return;
   const v = num(t.value), campo = t.dataset.est ? 'est' : t.dataset.cm ? 'custo' : 'min';
-  const volta = () => { const o = it[campo]; t.value = o == null ? '' : f.dec(o, campo === 'custo' ? 2 : 3).replace('.', ','); };
+  const volta = () => { const o = it[campo]; t.value = o == null ? '' : f.dec(o, campo === 'custo' ? 4 : 3).replace('.', ','); };
   if (t.value.trim() === '' && (campo === 'est' && !it.prod)) return volta();
   if (v != null && (!Number.isFinite(v) || v < 0)) { toast('Use um número igual ou maior que zero.'); return volta(); }
   if (campo === 'est' && it.prod && v != null && !Number.isInteger(v)) { toast('Bebidas e doces são contados em unidades inteiras.'); return volta(); }
   try {
     if (it.prod) await rpc('admin_update_product', { p_id: it.id, p_changes: campo === 'est' ? { stock: v } : { cost: v } });
     else await rpc('admin_stock_item_save', { p_id: it.id, p_changes: campo === 'est' ? { qty: v } : campo === 'custo' ? { avg_cost: v } : { min_qty: v } });
-    toast(campo === 'est' ? `Estoque de ${it.nome} ajustado para ${v == null ? 'não controlado' : f.n(v) + ' ' + UN[it.un]}` : campo === 'custo' ? `Custo médio de ${it.nome}: ${v == null ? 'pendente' : f.brl(v) + ' por ' + UN[it.un]}` : `Mínimo de ${it.nome}: ${v == null ? 'sem alerta' : f.n(v) + ' ' + UN[it.un]}`);
+    toast(campo === 'est' ? `Estoque de ${it.nome} ajustado para ${v == null ? 'não controlado' : f.n(v) + ' ' + UN[it.un]}` : campo === 'custo' ? `Custo médio de ${it.nome}: ${v == null ? 'pendente' : brl4(v) + ' por ' + UN[it.un]}` : `Mínimo de ${it.nome}: ${v == null ? 'sem alerta' : f.n(v) + ' ' + UN[it.un]}`);
     const sel = `[data-${t.dataset.est ? 'est' : t.dataset.cm ? 'cm' : 'min'}="${k}"]`;
     await carregarGestao(); const n = document.querySelector('.tela.on ' + sel); n && n.focus();
   } catch (e) { if (e instanceof ErroSenha) return sairPorSenha(e.message); toast(e.message); volta(); }
@@ -524,28 +820,35 @@ function relatorios() {
 
 /* ---------- gaveta ---------- */
 let foco = null;
-function abrir(html) { const ab = $('gav').classList.contains('on'); if (!ab) foco = document.activeElement; $('gavC').innerHTML = html; $('gav').inert = false; $('gav').classList.add('on'); $('veu').classList.add('on'); $('gav').setAttribute('aria-hidden', 'false'); if (!ab) { const x = $('gav').querySelector('.x'); x && x.focus(); } }
+function abrir(html) { $('gav').classList.remove('larga'); const ab = $('gav').classList.contains('on'); if (!ab) foco = document.activeElement; $('gavC').innerHTML = html; $('gav').inert = false; $('gav').classList.add('on'); $('veu').classList.add('on'); $('gav').setAttribute('aria-hidden', 'false'); if (!ab) { const x = $('gav').querySelector('.x'); x && x.focus(); } }
 function fechar() { if (!$('gav').classList.contains('on')) return; $('gav').inert = true; $('gav').classList.remove('on'); $('veu').classList.remove('on'); $('gav').setAttribute('aria-hidden', 'true'); fichaEd = null; foco && foco.focus && foco.focus(); }
 $('veu').onclick = fechar; addEventListener('keydown', e => { if (e.key === 'Escape') { fechar(); $('pop').classList.remove('on'); } });
 $('gav').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return; const a = b.dataset.a;
   if (a === 'fechar') return fechar();
   if (a === 'fsalva') return salvarFicha(b);
-  if (a === 'ftira') { fichaEd.linhas.delete(b.dataset.k); return fichaTec(fichaEd.pid, true); }
+  if (a === 'ftira') { fichaEd.linhas.splice(+b.dataset.k, 1); return fichaTec(fichaEd.pid, true); }
+  if (a === 'aplica') return aplicarPreco(b);
+  if (a === 'catdel') return excluirAlgo(b, 'admin_stock_category_delete', { p_id: b.dataset.c }, 'Categoria excluída');
+  if (a === 'matdel') return excluirAlgo(b, 'admin_stock_item_delete', { p_id: b.dataset.c }, 'Material excluído');
   acaoPedido(b);
 });
 $('gav').addEventListener('input', e => {
-  const i = e.target; if (!fichaEd || (!i.dataset.fk && !i.dataset.fc)) return;
-  const v = num(i.value);
-  if (i.dataset.fk) fichaEd.linhas.set(i.dataset.fk, v == null ? 0 : v); else fichaEd.custos[i.dataset.fc] = v;
-  const tr = i.closest('tr'), qI = tr.querySelector('[data-fk]'), cI = tr.querySelector('[data-fc]');
-  if (qI && cI) { const q = num(qI.value) || 0, c = num(cI.value); tr.children[3].textContent = c == null ? '—' : f.brl(q * c); }
-  else if (cI && cI.dataset.g) { const c = num(cI.value); tr.children[3].textContent = c == null ? '—' : f.brl(cI.dataset.g / 1000 * c); }
+  const i = e.target; if (!fichaEd) return;
+  if (i.dataset.fq !== undefined) { const l = fichaEd.linhas[+i.dataset.fq], v = num(i.value); l.q = v == null ? 0 : v; }
+  else if (i.dataset.fc) fichaEd.custos[i.dataset.fc] = num(i.value);
+  else if (i.dataset.pm) { const v = num(i.value); (fichaEd.mg[i.dataset.pm] ||= {})[i.dataset.k] = v; }
+  else return;
+  qa('#gav [data-fv]').forEach(td => { const l = fichaEd.linhas[+td.dataset.fv], it = sitem(l.id), cu = custoFicha(l.id), fa = fator(l.u, it); td.textContent = cu == null || fa == null ? '—' : f.brl(l.q * fa * cu); });
+  const tq = $('gav').querySelector('[data-fvq]'), p = prod(fichaEd.pid); if (tq) { const cu = custoFicha('queijo'); tq.textContent = cu == null ? '—' : f.brl(p.cheese_free_grams * (fator('g', sitem('queijo')) || 0.001) * cu); }
   $('fVar').innerHTML = varFicha();
+  if (!i.dataset.pm) $('fPre').innerHTML = precoFicha(); else { const pos = i.dataset.pm + i.dataset.k; $('fPre').innerHTML = precoFicha(); const n = $('fPre').querySelector(`[data-pm="${i.dataset.pm}"][data-k="${i.dataset.k}"]`); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
 });
 $('gav').addEventListener('change', e => {
   const i = e.target;
-  if (i.id === 'fAdd' && i.value) { fichaEd.linhas.set(i.value, 0); fichaTec(fichaEd.pid, true); const n = $('gav').querySelector(`[data-fk="${i.value}"]`); n && n.focus(); return; }
+  if (i.id === 'fAdd' && i.value) { const it = sitem(i.value); fichaEd.linhas.push({ id: it.id, flv: '*', u: unFicha(it), q: 0 }); fichaTec(fichaEd.pid, true); const n = $('gav').querySelector(`[data-fq="${fichaEd.linhas.length - 1}"]`); n && n.focus(); return; }
+  if (fichaEd && i.dataset.fu !== undefined) { const l = fichaEd.linhas[+i.dataset.fu], it = sitem(l.id), a = fator(l.u, it), b = fator(i.value, it); if (a && b) l.q = Math.round(l.q * a / b * 1e6) / 1e6; l.u = i.value; return fichaTec(fichaEd.pid, true); }
+  if (fichaEd && i.dataset.fl !== undefined) { fichaEd.linhas[+i.dataset.fl].flv = i.value; $('fVar').innerHTML = varFicha(); $('fPre').innerHTML = precoFicha(); return; }
   if (i.dataset.a === 'st') { if (i.value !== D.pedidos.find(x => x.id === i.dataset.c)?.status) mudar(i.dataset.c, i.value, i).then(() => comanda(i.dataset.c)); return; }
   if (i.dataset.k !== undefined && i.dataset.c) { (S.prep[i.dataset.c] ||= {})[i.dataset.k] = i.checked; i.closest('li').classList.toggle('ok', i.checked); }
 });
@@ -592,13 +895,30 @@ $('prT').onchange = async e => {
   try { await rpc('admin_update_product', { p_id: p.id, p_changes: { available: v } }); toast(`${nomeP(p)}: ${v ? 'de volta ao cardápio' : 'fora do cardápio'}`); await carregarGestao(); }
   catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); toast(x.message); e.target.checked = !v; e.target.disabled = false; }
 };
-document.querySelector('#t-produtos').addEventListener('click', e => { const b = e.target.closest('button[data-entra],button[data-fi]'); if (!b) return; if (b.dataset.fi) return fichaTec(b.dataset.fi); cLin = [{ id: b.dataset.entra, q: '', v: '' }]; location.hash = '#compras'; });
-document.querySelector('#t-compras').addEventListener('click', e => { const b = e.target.closest('button[data-entra]'); if (!b) return; cLin = [{ id: b.dataset.entra, q: '', v: '' }]; compras(); $('cQ0').focus(); });
+document.querySelector('#t-produtos').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const ds = b.dataset;
+  if (ds.fi) return fichaTec(ds.fi);
+  if (ds.entra) { cLin = [{ id: ds.entra, q: '', v: '', u: '' }]; location.hash = '#compras'; return; }
+  if (ds.mat) return materialEd(ds.mat);
+  if (ds.novomat) return materialEd(null, ds.novomat);
+  if (ds.cated) return categoriaEd(ds.cated);
+  if (b.id === 'novaCat') return categoriaEd(null);
+  if (ds.catmv) { b.disabled = true; try { await rpc('admin_stock_category_move', { p_id: ds.catmv, p_dir: +ds.d }); await carregarGestao(); } catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); toast(x.message); } return; }
+  if (b.id === 'ppMais') { ppSujo = true; ppEd.push({ id: '', mode: 'todos', q: '1', u: 'un' }); return porPedido(); }
+  if (ds.pprm !== undefined) { ppSujo = true; ppEd.splice(+ds.pprm, 1); return porPedido(); }
+  if (b.id === 'ppSalva') return salvarPorPedido(b);
+});
+$('porPed').addEventListener('input', e => { const t = e.target; if (t.dataset.pp === undefined || t.tagName === 'SELECT') return; ppSujo = true; ppEd[+t.dataset.pp][t.dataset.c] = t.value; });
+$('porPed').addEventListener('change', e => { const t = e.target; if (t.dataset.pp === undefined || t.tagName !== 'SELECT') return; ppSujo = true; const l = ppEd[+t.dataset.pp]; l[t.dataset.c] = t.value; if (t.dataset.c === 'id') { const it = sitem(t.value); l.u = it ? it.unit : 'un'; } const foco = `[data-pp="${t.dataset.pp}"][data-c="${t.dataset.c}"]`; t.blur(); porPedido(); const n = $('porPed').querySelector(foco); n && n.focus(); });
+$('margG').addEventListener('change', e => { if (e.target.dataset.mg) salvarMargemGrupo(e.target); });
+document.querySelector('#t-financeiro').addEventListener('submit', e => { if (e.target.id === 'finF') salvarFinanceiro(e); if (e.target.id === 'despF') lancarDespesa(e); });
+document.querySelector('#t-financeiro').addEventListener('click', async e => { const b = e.target.closest('button[data-dx]'); if (!b) return; if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Excluir?'; b.classList.add('conf'); return; } try { await rpc('admin_expense_delete', { p_id: +b.dataset.dx }); toast('Despesa excluída'); await carregarGestao(); } catch (x) { if (x instanceof ErroSenha) return sairPorSenha(x.message); toast(x.message); } });
+document.querySelector('#t-compras').addEventListener('click', e => { const b = e.target.closest('button[data-entra],button[data-mat]'); if (!b) return; if (b.dataset.mat) return materialEd(b.dataset.mat); cLin = [{ id: b.dataset.entra, q: '', v: '', u: '' }]; compras(); $('cQ0').focus(); });
 document.addEventListener('change', e => { const t = e.target; if ((t.dataset.est || t.dataset.cm || t.dataset.min) && t.closest('.le')) salvarEstoque(t); });
 $('cLinhas').addEventListener('input', e => { const t = e.target, k = t.dataset.k; if (k === undefined || t.tagName === 'SELECT') return; cLin[k][t.dataset.c] = t.value; const pos = t.id, ss = t.selectionStart; compras(); const n = $(pos); if (n) { n.focus(); try { n.setSelectionRange(ss, ss); } catch (x) {} } });
-$('cLinhas').addEventListener('change', e => { if (e.target.tagName === 'SELECT') { cLin[e.target.dataset.k].id = e.target.value; compras(); } });
+$('cLinhas').addEventListener('change', e => { const t = e.target; if (t.tagName === 'SELECT') { const l = cLin[t.dataset.k]; l[t.dataset.c] = t.value; if (t.dataset.c === 'id') l.u = ''; const id = t.id; compras(); const n = $(id); n && n.focus(); } });
 $('cLinhas').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { cLin.splice(+b.dataset.rm, 1); compras(); } });
-$('cMais').onclick = () => { cLin.push({ id: '', q: '', v: '' }); compras(); $('cI' + (cLin.length - 1)).focus(); };
+$('cMais').onclick = () => { cLin.push({ id: '', q: '', v: '', u: '' }); compras(); $('cI' + (cLin.length - 1)).focus(); };
 $('cForm').onsubmit = e => { e.preventDefault(); salvarCompra(); };
 $('rlP').onclick = e => { const b = e.target.closest('button'); if (b) { S.rl = b.dataset.p; relatorios(); } };
 $('rlC').onclick = async () => { const t = [...$('rlT').rows].map(r => [...r.cells].map(c => c.textContent.trim()).join(';')).join('\n'); try { await navigator.clipboard.writeText(t); toast('Tabela copiada'); } catch (e) { toast('Não foi possível copiar neste navegador'); } };
