@@ -106,6 +106,17 @@ select,input[type=search],input[type=text],input[type=date],input[type=number]{m
 .toast.on{display:block}
 .gav{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--pp);border-left:1px solid var(--line);z-index:60;overflow:auto;transform:translateX(105%);transition:transform .2s;padding:22px 24px 32px;box-shadow:-16px 0 40px rgba(7,20,65,.16)}
 .gav.on{transform:none}
+.gav.larga{width:min(760px,100%)}
+@media(max-width:600px){#gav .ficha thead{display:none}#gav .ficha tr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}#gav .ficha td{border:0!important;padding:0!important;text-align:left!important}#gav .ficha td:first-child{grid-column:1/-1}#gav .ficha td:last-child{justify-self:end;font-weight:600}}
+.preC{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;background:var(--bg)}
+.preH{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.preH b{font-size:16px}.preH small{color:var(--mut);font-size:13px}.preH .st{margin-left:auto}
+.gav .preN{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px!important;margin:12px 0!important}
+.preN dt{font-size:12px}.preN dd{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:20px;font-weight:600}.preN dd small{font-family:inherit;font-size:12px;color:var(--mut);font-weight:400}
+.preI{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.preI label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.preI label small{font-size:11px}
+.preI input{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--pp);color:var(--ink);padding:0 10px;font:inherit;text-align:right;width:100%}
+.preS{display:grid;gap:2px;font-size:13px;color:var(--mut);align-self:center}.preS b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:22px;color:var(--ink)}
+@media(max-width:640px){.gav .preN{grid-template-columns:repeat(2,minmax(0,1fr))}.preI{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .veu{position:fixed;inset:0;background:rgba(5,10,34,.4);z-index:55;display:none}
 .veu.on{display:block}
 .gav .x{float:right;border:1px solid var(--line);background:none;border-radius:8px;width:44px;height:44px}
@@ -124,6 +135,32 @@ select,input[type=search],input[type=text],input[type=date],input[type=number]{m
 /* comanda: papel com borda serrilhada (vem da direção C) */
 .papel{background:var(--pp);--z:8px;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--z)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--z)*2) var(--z) repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--z)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--z)*2) var(--z) repeat-x}
 [hidden]{display:none!important}
+.catTop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:36px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+.catTop h2{margin:0;font-size:18px}
+.cat .catBts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 6px}
+.cat .catBts .qi{min-width:40px;min-height:40px}
+.cat.inat h2{color:var(--mut)}
+.le .bts{grid-column:4;grid-row:2;display:flex;gap:6px;align-self:end}
+.le.inat .ln b{color:var(--mut)}
+.inats{margin-top:8px}.inats summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:40px;display:flex;align-items:center}
+.ppL{display:grid;gap:8px}
+.ppR{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,.7fr) auto;gap:8px;align-items:end;padding:10px;border-radius:10px;background:var(--pp);box-shadow:inset 0 0 0 1px var(--line)}
+.ppR label{display:grid;gap:4px;font-size:12px;color:var(--mut)}
+.ppR select,.ppR input,.mgT input,.preT input,.ficha select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--pp);color:var(--ink);padding:0 8px;font:inherit;font-size:14px;min-width:0;width:100%}
+.ppR .qi{min-width:40px;min-height:40px}
+.mgT input,.preT input{width:76px;text-align:right}
+.rtb{display:grid;gap:4px}.rtb > span{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.parc{display:block;margin-top:4px;font-size:12px}
+#gav .ficha select{min-height:34px;font-size:13px;margin-top:4px;width:auto;max-width:100%}
+#gav .ficha td select[data-fu]{width:62px;margin:0 0 0 4px;padding:0 4px}
+#gav .ficha td input[data-fq]{width:58px}
+#gav .ficha td input[data-fc]{width:70px}
+.preT th,.preT td{padding:8px 5px;font-size:14px}
+.linhaC.lc4{grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,.9fr) minmax(0,.9fr) auto}
+.linhaC select:disabled{opacity:.6}
+.metaV{font-size:15px;margin:4px 0 8px}.metaV b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:28px;margin-right:6px}
+.dsp{display:flex;gap:8px;align-items:center}.dsp .qi{min-width:40px;min-height:40px}.dsp .qi.conf{color:var(--redT);border-color:currentColor}
+@media(max-width:900px){.ppR{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ppR label:first-child{grid-column:1/-1}.linhaC.lc4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.le .bts{grid-column:1/-1;grid-row:auto}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fxg{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
 .fxc{display:grid;gap:5px;font-weight:500;font-size:14px}
@@ -342,6 +379,7 @@ a.btn.pri{color:#fff}
     <div class="bloco"><h2>A receber <span id="recT"></span></h2><ul class="lista conta" id="rec"></ul></div>
     <div class="bloco"><h2>Compras do mês <span id="pagT"></span></h2><ul class="lista conta" id="pag"></ul></div>
   </div>
+  <div class="pg3"><div class="bloco" id="metaB"></div><div class="bloco" id="despB"></div></div>
 </section>
 
 <style>
@@ -389,11 +427,10 @@ a.btn.pri{color:#fff}
   <div class="cab"><h2 class="achado" id="prA"></h2>
     <div class="ctl"><div class="seg" id="cat" role="group" aria-label="Categoria"></div><input type="search" id="prB" placeholder="Buscar produto" aria-label="Buscar produto"></div></div>
   <div class="scroll"><table class="tab stack" id="prT"></table></div>
-  <p class="sim" style="margin-top:10px">Preços do cardápio atual (editados no painel antigo). O custo das pipocas sai da ficha técnica, com o custo médio de cada insumo e embalagem; o das bebidas e do algodão-doce, do custo médio de compra. Margem bruta por unidade = preço − custo. Vendidos: últimos 30 dias.</p>
-  <div class="pg3">
-    <div class="bloco"><h2>Embalagens <span>estoque, mínimo e custo médio</span></h2><ul class="lista" id="emb"></ul></div>
-    <div class="bloco"><h2>Insumos <span>estoque, mínimo e custo médio</span></h2><ul class="lista" id="ins"></ul></div>
-  </div>
+  <p class="sim" style="margin-top:10px">Preços do cardápio atual. Custo direto pela ficha técnica (pipocas) ou pelo custo médio de compra (bebidas e algodão-doce). Margem bruta = (preço − custo) ÷ preço. Rentabilidade: verde na meta, amarelo abaixo da desejada, vermelho abaixo da mínima ou prejuízo, cinza com custo parcial. Vendidos: últimos 30 dias.</p>
+  <div class="catTop"><h2>Materiais e estoque</h2><button class="btn sm pri" id="novaCat">+ Nova categoria</button></div>
+  <div class="pg3" id="cats" style="margin-top:14px"></div>
+  <div class="pg3"><div class="bloco" id="porPed"></div><div class="bloco" id="margG"></div></div>
 </section>
 
 
