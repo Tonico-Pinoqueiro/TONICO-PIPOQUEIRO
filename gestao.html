@@ -624,20 +624,19 @@ i.r.e{background:var(--fv)}i.d.s{background:var(--fr)}
 @media(max-width:900px){.cg{grid-template-columns:minmax(0,1fr)}.linhaC{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.linhaC label:first-child{grid-column:1/-1}.cform .dois{grid-template-columns:minmax(0,1fr)}.var{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="tela" id="t-compras">
-  <div class="cab"><h2 class="achado" id="coA"></h2></div>
-  <div class="cg">
-    <form class="cform" id="cForm" novalidate>
-      <h3>Registrar compra</h3>
-      <div class="dois"><label>Fornecedor<input type="text" id="cF" placeholder="Nome do fornecedor" autocomplete="off"></label><label>Data da compra<input type="date" id="cD" value=""></label></div>
-      <div id="cLinhas" style="display:grid;gap:8px"></div>
-      <button type="button" class="btn sm" id="cMais" style="justify-self:start">Adicionar outro item</button>
-      <p class="erroC" id="cErr" role="alert"></p>
-      <div class="totC"><span><span class="sim">Total pago</span><br><b id="cTot">R$ 0,00</b></span><button class="btn pri" type="submit">Salvar entrada no estoque</button></div>
-      <p class="sim" style="margin:0">Ao salvar, a quantidade entra no estoque e o custo médio do item é recalculado com o valor pago.</p>
-    </form>
-    <div class="bloco"><h2>Estoque e custo médio <span>editáveis</span></h2><ul class="lista" id="cEst"></ul></div>
-  </div>
-  <div class="bloco" style="margin-top:32px"><h2>Histórico de compras <span>últimas 40</span></h2><div class="scroll" tabindex="0" role="region" aria-label="Histórico de compras"><table class="tab stack" id="cHist"></table></div></div>
+  <div class="coBar"><p id="coA"></p><p class="coV" id="coV"></p></div>
+  <form class="card cForm" id="cForm" novalidate>
+    <h2>Registrar compra</h2>
+    <div class="cfCab"><label><span>Fornecedor <i aria-hidden="true">*</i></span><input type="text" id="cF" placeholder="Nome do fornecedor" autocomplete="off" required></label><label><span>Data da compra <i aria-hidden="true">*</i></span><input type="date" id="cD" value="" required></label></div>
+    <div id="cLinhas" class="cfLin"></div>
+    <p class="erroC" id="cErr" role="alert"></p>
+    <div class="cfPe"><button type="button" class="btn" id="cMais">Adicionar outro item</button><span class="cfTot">Total pago: <b id="cTot">R$ 0,00</b></span><button class="btn pri" type="submit">Salvar entrada no estoque</button></div>
+  </form>
+  <h2 class="estH">Estoque e custo médio</h2>
+  <div class="estCtl"><label class="busca ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="vh">Pesquisar material</span><input type="search" id="estB" placeholder="Pesquisar material..."></label>
+    <select id="estCat" aria-label="Categoria"></select><button type="button" class="btn" data-novacat="1">+ Nova categoria</button></div>
+  <div id="cEst" class="estL"></div>
+  <div class="card" style="margin-top:14px"><h2>Histórico de compras <small>últimas 40</small></h2><div class="scroll" tabindex="0" role="region" aria-label="Histórico de compras"><table class="tab g stack" id="cHist"></table></div></div>
 </section>
 
 <style>
@@ -672,8 +671,8 @@ i.r.e{background:var(--fv)}i.d.s{background:var(--fr)}
 </aside>
 <div class="toast" id="toast" role="status"></div>
 
-<link rel="stylesheet" href="/assets/gestao/gestao-360.css?v=20261223">
+<link rel="stylesheet" href="/assets/gestao/gestao-360.css?v=20261223c">
 <script src="/delivery-config.js?v=20261210"></script>
-<script src="/assets/gestao/gestao.js?v=20261223" defer></script>
+<script src="/assets/gestao/gestao.js?v=20261223c" defer></script>
 </body>
 </html>
