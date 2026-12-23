@@ -170,3 +170,20 @@ body.dl .rodape { font-family: "PT Sans", system-ui, sans-serif; }
   .tem-menu-hamburguer.menu-aberto .shop-nav { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; overflow: visible; gap: .1rem; padding: .5rem .75rem .9rem; border-top: 1px solid #e6edf9; }
   .tem-menu-hamburguer.menu-aberto .shop-nav a { padding: .8rem .8rem; font-size: 1.05rem; border-radius: 8px; white-space: normal; }
 }
+
+/* =====================================================================
+   23/12: banner de Natal em toda a largura no computador (a partir de 1024 px).
+   Celular e tablet ficam exatamente como estão. Só o banner de Natal muda.
+   ===================================================================== */
+@media (min-width: 1024px) {
+  /* a foto ocupa a largura toda, na proporção original (2048 × 768), sem cortar nem esticar */
+  .banner-carousel .banner-panel.banner-natal .natal-full-cover {
+    width: 100%; max-width: none; height: auto; max-height: none;
+    aspect-ratio: 2048 / 768; object-fit: contain; margin: 0;
+  }
+  /* setas no meio da altura da foto, só enquanto o banner de Natal está à vista */
+  .banner-carousel:has(.banner-natal:not([hidden])) { container-type: inline-size; }
+  .banner-carousel:has(.banner-natal:not([hidden])) .banner-arrow {
+    top: calc(100cqw * 768 / 2048 / 2); bottom: auto; transform: translateY(-50%);
+  }
+}
