@@ -698,6 +698,19 @@
           el("span", { text: "Finalizar pedido" }), el("span", { text: brl(t.subtotal) }))));
   }
 
+  let clienteAuth;
+  async function consultarCliente() {
+    try {
+      const cfg = window.tonicoDeliveryConfig;
+      if (!window.supabase || !cfg?.url || !cfg.publicKey) return null;
+      clienteAuth ||= window.supabase.createClient(cfg.url, cfg.publicKey);
+      const { data: sessao } = await clienteAuth.auth.getSession();
+      if (!sessao?.session) return null;
+      const { data, error } = await clienteAuth.auth.getUser();
+      return error ? null : data?.user || null;
+    } catch { return null; }
+  }
+
   function renderDados() {
     const salvo = (() => { try { return JSON.parse(localStorage.getItem(CHAVE_CLIENTE)) || {}; } catch { return {}; } })();
     const t = totais();
@@ -739,6 +752,20 @@
     $("input", telefone).addEventListener("input", e => {
       const d = e.target.value.replace(/\D/g, "").slice(0, 11);
       e.target.value = d.length > 7 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length > 2 ? "(" + d.slice(0, 2) + ") " + d.slice(2) : d;
+    });
+    // Consulta a sessão sem impedir compras como visitante.
+    const nomeInput = form.elements.name;
+    const telefoneInput = form.elements.phone;
+    let editou = false;
+    form.addEventListener("input", () => { editou = true; });
+    consultarCliente().then(usuario => {
+      if (!usuario || !form.isConnected || editou) return;
+      const meta = usuario.user_metadata || {};
+      nomeInput.value = typeof meta.nome === "string" ? meta.nome.slice(0, 100) : "";
+      telefoneInput.value = typeof meta.telefone === "string" ? formatPhone(meta.telefone) : "";
+      // Não reutilizar endereço de outro comprador do mesmo aparelho.
+      for (const chave of ["address", "district", "complement"]) form.elements[chave].value = "";
+      form.elements.remember.checked = false;
     });
     atualizarModo();
     const enviar = el("button", { type: "button", class: "dl-botao" }, el("span", { text: TESTE ? "Conferir pedido de teste" : "Confirmar pedido" }), el("span", { text: brl(t.subtotal) }));
