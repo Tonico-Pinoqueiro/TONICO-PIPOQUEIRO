@@ -201,7 +201,7 @@
     if (s.open) {
       return { status: "Aberto agora", detalhe: hoje ? "Hoje das " + hoje[0] + " às " + hoje[1] : "" };
     }
-    if (s.status_mode === "fechado") return { status: "Fechado no momento", detalhe: "Volte mais tarde ou chame o Tonico no WhatsApp." };
+    if (s.status_mode === "fechado") return { status: "Fechado no momento", detalhe: "Volte mais tarde." };
     const hm = agora.toTimeString().slice(0, 5);
     for (let i = 0; i < 8; i++) {
       const dia = (agora.getDay() + i) % 7;
@@ -704,7 +704,9 @@
     const campo = (nome, rotulo, attrs = {}) => el("label", {}, rotulo, el("input", { name: nome, type: "text", value: salvo[nome] || "", ...attrs }));
     const radio = (nome, valor, texto, marcado) => el("label", { class: "dl-escolha" }, el("input", { type: "radio", name: nome, value: valor, checked: marcado }), texto);
     const modoSalvo = salvo.mode === "Retirada na loja" ? "Retirada na loja" : "Entrega";
-    const pagamentoSalvo = salvo.payment === "Cartão de débito" ? "Cartão de débito" : salvo.payment === "Pix" ? "Pix" : "";
+    // Formas aceitas: Pix à vista. O crédito à vista em 1x entra com a integração InfinitePay,
+    // validado no servidor. Cartão de débito, parcelamento e boleto não são aceitos.
+    const pagamentoSalvo = salvo.payment === "Pix" ? "Pix" : "";
     const endereco = el("div", { class: "dl-checkout", style: "padding:0" },
       campo("address", "Rua e número", { autocomplete: "street-address", maxlength: "160" }),
       campo("district", "Bairro", { maxlength: "80" }),
@@ -720,8 +722,8 @@
         el("div", { class: "dl-escolhas" }, radio("mode", "Entrega", "Entrega", modoSalvo === "Entrega"), radio("mode", "Retirada na loja", "Retirar na loja", modoSalvo === "Retirada na loja"))),
       endereco, retirada,
       el("fieldset", {}, el("legend", { text: "Pagamento" }),
-        el("div", { class: "dl-escolhas" }, radio("payment", "Pix", "Pix", pagamentoSalvo === "Pix"), radio("payment", "Cartão de débito", "Cartão de débito", pagamentoSalvo === "Cartão de débito")),
-        el("p", { class: "dl-nota", text: "Pix: o código já vem com o valor. Cartão de débito: o Tonico envia o link de pagamento pelo WhatsApp." })),
+        el("div", { class: "dl-escolhas" }, radio("payment", "Pix", "Pix", pagamentoSalvo === "Pix")),
+        el("p", { class: "dl-nota", text: "Pix: o código já vem com o valor." })),
       el("label", {}, "Observações do pedido (opcional)", el("textarea", { name: "notes", maxlength: "300", rows: "2" })),
       el("label", { class: "dl-lembrar" }, el("input", { type: "checkbox", name: "remember", checked: Boolean(salvo.name) }), "Lembrar meus dados neste aparelho"),
       erro);
@@ -732,7 +734,7 @@
     };
     form.addEventListener("change", e => {
       if (e.target.name === "mode") { atualizarModo(); medir("add_shipping_info", carrinho, { shipping_tier: e.target.value === "Entrega" ? "entrega" : "retirada_na_loja" }); }
-      if (e.target.name === "payment") medir("add_payment_info", carrinho, { payment_type: e.target.value === "Pix" ? "pix" : "cartao_debito" });
+      if (e.target.name === "payment") medir("add_payment_info", carrinho, { payment_type: "pix" });
     });
     $("input", telefone).addEventListener("input", e => {
       const d = e.target.value.replace(/\D/g, "").slice(0, 11);
@@ -764,7 +766,7 @@
     else if (pedido.phone.length < 10 || pedido.phone.length > 11) problema = "Informe o WhatsApp com DDD, por exemplo (12) 99999-9999.";
     else if (pedido.mode === "Entrega" && pedido.address.length < 3) problema = "Informe a rua e o número para a entrega.";
     else if (pedido.mode === "Entrega" && pedido.district.length < 2) problema = "Informe o bairro para a entrega.";
-    else if (!pedido.payment) problema = "Escolha a forma de pagamento: Pix ou cartão de débito.";
+    else if (!pedido.payment) problema = "Escolha a forma de pagamento.";
     erro.textContent = problema;
     if (problema) { erro.scrollIntoView({ block: "nearest" }); return; }
 
@@ -797,8 +799,8 @@
       botao.disabled = false;
       $("span", botao).textContent = rotulo;
       if (falha.network) {
-        erro.replaceChildren("Sem conexão com o servidor. Tente de novo em instantes ou ",
-          el("a", { href: linkWhatsapp(pedido, null), target: "_blank", rel: "noopener", text: "envie o pedido pelo WhatsApp" }), ".");
+        // Sem alternativa de compra fora do servidor: o pedido só existe se o servidor gravar
+        erro.textContent = "Sem conexão com o servidor. Tente de novo em instantes.";
         return;
       }
       erro.textContent = falha.message;
@@ -883,7 +885,28 @@
   }
   $('[data-acao="ver-carrinho"]').onclick = abrirCarrinho;
 
+  // Homologação privada: a loja só aparece quando o servidor diz que o delivery
+  // está aberto e visível. Sem resposta ou com erro, mostra "Em breve".
+  // A segurança está no servidor (nenhum pedido novo é gravado fora do modo aberto).
+  function mostrarEmBreve() {
+    document.title = "Delivery em breve | Tonico Pipoqueiro";
+    const zap = "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent("Olá, Tonico! Gostaria de mais informações.");
+    $(".dl-pagina").replaceChildren(
+      el("section", { class: "dl-embreve dl-cartao", "aria-labelledby": "dl-embreve-titulo" },
+        el("img", { class: "dl-embreve-logo", src: "/assets/logo-tonico-420.webp", alt: "Tonico Pipoqueiro", width: "420", height: "149" }),
+        el("h1", { id: "dl-embreve-titulo", text: "Em breve, nosso delivery!" }),
+        el("p", { text: "Estamos preparando uma experiência especial para você." }),
+        el("div", { class: "dl-embreve-acoes" },
+          el("a", { class: "dl-botao", href: "/eventos", text: "Conhecer nossos eventos" }),
+          el("a", { class: "dl-botao dl-botao-secundario", href: zap, target: "_blank", rel: "noopener", text: "Falar com o Tonico" }),
+          el("a", { class: "dl-link", href: "/", text: "Voltar ao início" }))));
+  }
+
   async function iniciar() {
+    let situacao = null;
+    try { if (tonicoApi.ready()) situacao = await tonicoApi.rpc("delivery_public_status", {}); } catch {}
+    if (!situacao || situacao.visivel !== true) { mostrarEmBreve(); return; }
+    corpo.classList.add("dl-liberado");
     try {
       if (!tonicoApi.ready()) throw new Error("config");
       indexar(await tonicoApi.rpc("delivery_catalog", {}));
@@ -891,8 +914,7 @@
       $(".dl-carregando").hidden = true;
       const erro = $(".dl-erro");
       erro.hidden = false;
-      erro.replaceChildren("Não foi possível carregar o cardápio agora. Atualize a página ou ",
-        el("a", { href: "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent("Olá, Tonico! Quero fazer um pedido pelo Delivery."), text: "peça pelo WhatsApp" }), ".");
+      erro.textContent = "Não foi possível carregar o cardápio agora. Atualize a página em instantes.";
       return;
     }
     $(".dl-carregando").hidden = true;

@@ -352,3 +352,13 @@ body.dl.dl-com-barra .seo-consent, body.dl.dl-com-barra .tonico-consent { bottom
 .dl-combo-fotos img { height: 100%; width: auto; max-width: 58%; object-fit: contain; object-position: 50% 100%; }
 .dl-combo-fotos img + img { margin-left: -14%; }
 .dl-combo-fotos img.dl-combo-bebida { height: 72%; margin-bottom: 7%; border-radius: 8px; background: #fff; padding: 3px; box-shadow: 0 3px 8px rgba(80, 20, 0, .3); }
+
+/* Homologação privada (23/12/2026): a loja fica escondida até o servidor liberar */
+.dl:not(.dl-liberado) .dl-pagina > :not(.dl-embreve):not(.dl-carregando) { display: none; }
+.dl-embreve { max-width: 560px; margin: 48px auto; padding: 40px 24px; text-align: center; display: grid; justify-items: center; gap: 14px; }
+.dl-embreve-logo { width: min(220px, 60%); height: auto; }
+.dl-embreve h1 { margin: 8px 0 0; font-size: clamp(1.6rem, 5vw, 2.1rem); line-height: 1.15; }
+.dl-embreve p { margin: 0; font-size: 1.05rem; max-width: 36ch; }
+.dl-embreve-acoes { display: grid; gap: 10px; width: min(320px, 100%); margin-top: 10px; }
+.dl-embreve-acoes .dl-botao { justify-content: center; }
+.dl-embreve-acoes .dl-link { justify-self: center; padding: 10px; }
