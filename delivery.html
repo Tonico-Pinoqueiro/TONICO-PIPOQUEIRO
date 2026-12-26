@@ -24,7 +24,7 @@
 <meta name="twitter:image" content="https://clubepipoca.com.br/assets/og/tonico-delivery-sao-jose-dos-campos.jpg">
 <meta name="twitter:image:alt" content="Tonico Pipoqueiro Delivery, pipoca quentinha em São José dos Campos, com mascote oficial e balde de pipoca.">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://clubepipoca.com.br/delivery#pagina","url":"https://clubepipoca.com.br/delivery","name":"Cardápio do Delivery de Pipoca em SJC | Tonico Pipoqueiro","description":"Conheça o cardápio de pipoca doce, pipoca salgada e bebidas do Tonico Pipoqueiro em São José dos Campos. Delivery em implantação: consulte pelo WhatsApp.","inLanguage":"pt-BR","isPartOf":{"@id":"https://clubepipoca.com.br/#site"},"about":{"@id":"https://clubepipoca.com.br/#organizacao"},"publisher":{"@id":"https://clubepipoca.com.br/#organizacao"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://clubepipoca.com.br/assets/tonico-capa-panoramica.webp","width":1500,"height":500,"caption":"Tonico Pipoqueiro Delivery, pipoca quentinha em São José dos Campos, com mascote oficial e balde de pipoca."},"breadcrumb":{"@id":"https://clubepipoca.com.br/delivery#trilha"}},{"@type":"BreadcrumbList","@id":"https://clubepipoca.com.br/delivery#trilha","itemListElement":[{"@type":"ListItem","position":1,"name":"Início","item":"https://clubepipoca.com.br/"},{"@type":"ListItem","position":2,"name":"Delivery","item":"https://clubepipoca.com.br/delivery"}]}]}</script>
-<meta name="theme-color" content="#c8181e">
+<meta name="theme-color" content="#101f50">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -32,57 +32,55 @@
 <link rel="preload" href="/assets/tonico-capa-panoramica.webp" as="image" media="(min-width: 641px)">
 <link rel="preload" href="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" as="image" media="(max-width: 640px)">
 <link rel="preload" href="/assets/delivery/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261223h">
+<link rel="stylesheet" href="/assets/delivery/delivery-loja.css?v=20261225v41">
 <link rel="stylesheet" href="/seo-analytics.css?v=20261211">
 <link rel="stylesheet" href="/assets/refinamento.css?v=20261220">
 <script src="/qrcode.js?v=20261210" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <script src="/delivery-config.js?v=20261210" defer></script>
 <script src="/site.js?v=20261210" defer></script>
-<script src="/assets/delivery/delivery-loja.js?v=20261224b1" defer></script>
+<script src="/assets/delivery/delivery-loja.js?v=20261225v41" defer></script>
 <script src="/seo-analytics.js?v=20261212" defer></script>
 <script src="/endereco.js?v=20261210c" defer></script>
 </head>
 <body class="dl" data-modo="producao">
 
+<header class="dl-app" id="topo">
+  <div class="dl-app-barra">
+    <a class="dl-app-logo" href="/" aria-label="Tonico Pipoqueiro, página inicial"><img src="/assets/logo-tonico-420.webp" alt="Tonico Pipoqueiro" width="420" height="149" decoding="async"></a>
+    <nav class="dl-app-acoes" aria-label="Sua conta e sacola">
+      <a class="dl-app-link" href="/minha-conta.html#pedidos" data-so-conta hidden>Meus pedidos</a>
+      <a class="dl-app-link" href="/minha-conta.html#amigos" data-so-conta hidden>Clube de Amigos</a>
+      <a class="dl-app-conta" href="/minha-conta.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Minha<br>conta</span></a>
+      <button type="button" class="dl-sacola" data-acao="ver-carrinho" aria-label="Abrir a sacola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span class="dl-sacola-qtd" aria-hidden="true" hidden>0</span></button>
+    </nav>
+  </div>
+</header>
+
 <main class="dl-pagina">
-  <section class="dl-topo dl-cartao" aria-label="Tonico Pipoqueiro Delivery">
+  <section class="dl-topo" aria-labelledby="dl-titulo">
+    <h1 id="dl-titulo" class="dl-sr">Tonico Pipoqueiro Delivery</h1>
     <picture class="dl-capa">
       <source media="(max-width: 640px)" srcset="/assets/tonico-delivery-sao-jose-dos-campos-celular.webp" width="1115" height="500">
       <img src="/assets/tonico-capa-panoramica.webp" alt="Tonico Pipoqueiro Delivery, pipoca quentinha em São José dos Campos, com mascote oficial e balde de pipoca." width="1500" height="500" fetchpriority="high">
     </picture>
-    <div class="dl-topo-corpo">
-      <div class="dl-acoes">
-        <button type="button" class="dl-icone" data-acao="pesquisar" aria-label="Pesquisar produtos" aria-expanded="false" aria-controls="dl-pesquisa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-        </button>
-        <button type="button" class="dl-icone" data-acao="compartilhar" aria-label="Compartilhar a loja">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg>
-        </button>
-      </div>
-      <h1>Tonico Pipoqueiro Delivery</h1>
-      <p class="dl-tradicao">Pipoca Premium desde 1977</p>
-      <p class="dl-slogan">Uma tradição de qualidade, crocância e sabor que atravessa gerações.</p>
-      <ul class="dl-info">
-        <li class="dl-status" data-status="carregando"><span class="dl-ponto" aria-hidden="true"></span><span class="dl-status-texto">Carregando…</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-6h4l1 6M13 11l-2-4H8"/></svg><span>Entrega pelo Uber, paga no app</span></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H7"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg><span>Pedido mínimo: <strong class="dl-minimo">—</strong></span></li>
-      </ul>
-      <p class="dl-horario"></p>
-      <p><a href="/minha-conta" style="color:inherit;font-weight:700">Minha conta</a> · <a href="/cadastro" style="color:inherit">Criar conta</a></p>
-      <div class="dl-pesquisa" id="dl-pesquisa" hidden>
-        <label class="dl-sr" for="dl-busca">Pesquisar no cardápio</label>
-        <input id="dl-busca" type="search" placeholder="Busque pipoca, combo, refrigerante…" autocomplete="off" enterkeyhint="search">
-      </div>
+    <div class="dl-pesquisa" id="dl-pesquisa">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <label class="dl-sr" for="dl-busca">Buscar no cardápio</label>
+      <input id="dl-busca" type="search" placeholder="Buscar no Tonico Pipoqueiro" autocomplete="off" enterkeyhint="search">
     </div>
+    <ul class="dl-info">
+      <li class="dl-status" data-status="carregando"><span class="dl-ponto" aria-hidden="true"></span><span class="dl-status-texto">Carregando…</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H7"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg><span>Pedido mínimo <strong class="dl-minimo">—</strong></span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Retirada no Jardim Satélite ou entrega</span></li>
+      <li><button type="button" class="dl-compartilhar" data-acao="compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg>Compartilhar</button></li>
+    </ul>
+    <p class="dl-horario"></p>
   </section>
 
-  <div class="dl-categorias">
-    <button type="button" class="dl-menu-cat" aria-label="Ver todas as categorias" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-    </button>
-    <nav class="dl-abas" aria-label="Categorias do cardápio"></nav>
-  </div>
+  <nav class="dl-categorias" aria-label="Categorias do cardápio">
+    <div class="dl-abas"></div>
+  </nav>
 
   <p class="dl-carregando" role="status">Carregando o cardápio…</p>
   <div class="dl-erro" role="alert" hidden></div>
@@ -126,6 +124,14 @@
   </button>
 </div>
 
+
+<nav class="dl-nav" aria-label="Atalhos da loja">
+  <a class="dl-nav-item" href="#topo" data-nav="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg><span>Início</span></a>
+  <button type="button" class="dl-nav-item" data-nav="categorias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Categorias</span></button>
+  <a class="dl-nav-item" href="/login.html" data-nav="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span>Pedidos</span></a>
+  <button type="button" class="dl-nav-item" data-nav="cupons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span>Cupons</span></button>
+</nav>
+
 <dialog class="dl-folha dl-cat-janela" aria-labelledby="dl-cat-titulo">
   <div class="dl-cat-cabeca"><h2 id="dl-cat-titulo">Categorias</h2><button type="button" class="dl-cat-fechar" aria-label="Fechar categorias">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -136,7 +142,7 @@
   <form method="dialog" class="dl-produto-form" novalidate></form>
 </dialog>
 
-<dialog class="dl-folha dl-carrinho" aria-labelledby="dl-carrinho-titulo">
+<dialog class="dl-folha dl-carrinho dl-tela" aria-labelledby="dl-carrinho-titulo">
   <div class="dl-carrinho-conteudo"></div>
 </dialog>
 

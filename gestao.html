@@ -208,6 +208,8 @@ a.btn.pri{color:#fff}
     <a href="#financeiro" data-t="financeiro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v4c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 10v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4M5 14v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4"/></svg>Financeiro</a>
     <a href="#fiscal" data-t="fiscal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg>Fiscal</a>
     <a href="#relatorios" data-t="relatorios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 16v-4M12 16V8M16 16v-6"/></svg>Relatórios</a>
+    <a href="#marketing" data-t="marketing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg><span>Marketing e Fidelização</span></a>
+    <a href="#delivery" data-t="delivery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Controle do Delivery</span></a>
   </nav>
   <div class="pe"><b id="loja"><i></i>Carregando…</b>
     <div class="tema" role="group" aria-label="Tema"><button data-tema="claro">Claro</button><button data-tema="escuro">Escuro</button><button data-tema="auto" aria-label="Automático, segue o aparelho">Auto</button></div>
@@ -664,6 +666,62 @@ i.r.e{background:var(--fv)}i.d.s{background:var(--fr)}
     <div class="bloco card"><h2>Formas de pagamento <span>pedidos pagos no período</span></h2><ul class="lista" id="conv"></ul><p class="form1">Ticket médio = receita líquida ÷ pedidos com pagamento confirmado.</p></div>
   </div>
 </section>
+
+<section class="tela" id="t-marketing">
+  <div class="cab"><h2 class="achado" id="mkA">Carregando…</h2></div>
+  <div class="seg mkAbas" id="mkAbas" role="tablist" aria-label="Marketing e Fidelização">
+    <button type="button" role="tab" data-mk="visao">Visão geral</button><button type="button" role="tab" data-mk="amigos">Clube de Amigos</button><button type="button" role="tab" data-mk="clientes">Clientes e pontos</button><button type="button" role="tab" data-mk="indicacoes">Indicações (detalhe)</button><button type="button" role="tab" data-mk="resgates">Resgates</button><button type="button" role="tab" data-mk="cupons">Promoções e cupons</button><button type="button" role="tab" data-mk="aniversario">Aniversariantes</button><button type="button" role="tab" data-mk="config">Configurações</button><button type="button" role="tab" data-mk="auditoria">Histórico e auditoria</button>
+  </div>
+  <div id="mkCorpo" role="tabpanel" aria-labelledby="mkA"></div>
+  <dialog class="mkMot" id="mkMot" aria-labelledby="mkMotT"><form method="dialog" id="mkMotF">
+    <h2 id="mkMotT">Confirmar alteração</h2><p id="mkMotD" class="sim"></p>
+    <label>Motivo (fica na auditoria)<textarea id="mkMotX" rows="3" maxlength="300" aria-describedby="mkMotE"></textarea></label>
+    <p class="erroC" id="mkMotE" role="alert"></p>
+    <div class="mkMotB"><button class="btn" type="button" id="mkMotC">Cancelar</button><button class="btn pri" type="submit" id="mkMotOk">Confirmar</button></div>
+  </form></dialog>
+</section>
+
+<section class="tela" id="t-delivery">
+  <div class="cab"><h2 class="achado" id="dcA">Carregando…</h2></div>
+  <div class="dcG">
+    <div class="card" id="dcSit"></div>
+    <div class="card" id="dcConta">
+      <h2>Sua conta individual</h2>
+      <p class="sim">Só a conta da proprietária, entrando com o código de 6 dígitos enviado por e-mail, altera o Controle do Delivery e acessa a prévia privada. A senha do painel sozinha não basta.</p>
+      <div id="dcLogin">
+        <form id="dcEmailF" class="dcLin" novalidate><label>E-mail<input type="email" id="dcEmail" autocomplete="email" required></label><button class="btn" type="submit">Enviar código</button></form>
+        <form id="dcCodF" class="dcLin" hidden novalidate><label>Código de 6 dígitos<input type="text" id="dcCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label><button class="btn pri" type="submit">Entrar</button><button class="btn" type="button" id="dcOutro">Usar outro e-mail</button></form>
+      </div>
+      <div id="dcLogado" hidden><p id="dcQuem"></p><button class="btn" type="button" id="dcSair">Sair da conta</button></div>
+      <p class="erroC" id="dcErrC" role="alert"></p>
+    </div>
+    <div class="card" id="dcPrevia">
+      <h2>Prévia privada do delivery</h2>
+      <p class="sim">Loja completa em ambiente de homologação, com dados e pagamentos de teste. Não realiza vendas reais.</p>
+      <button class="btn pri" type="button" id="dcPrevBtn">ACESSAR PRÉVIA DO DELIVERY</button>
+      <p class="sim" id="dcPrevNota"></p>
+    </div>
+  </div>
+  <form class="card" id="dcF" novalidate>
+    <h2>Modo do delivery</h2>
+    <div class="dcModos" role="radiogroup" aria-label="Modo do delivery">
+      <label class="dcModo"><input type="radio" name="mode" value="homologacao"><b>Homologação privada</b><span>Escondido do público, sem vendas reais, integrações só em teste.</span></label>
+      <label class="dcModo"><input type="radio" name="mode" value="aberto"><b>Delivery aberto</b><span>Público, com pedidos e pagamentos, se a lista de abertura estiver completa.</span></label>
+      <label class="dcModo"><input type="radio" name="mode" value="fechado"><b>Temporariamente fechado</b><span>Sem novos pedidos; pedidos anteriores seguem na gestão.</span></label>
+    </div>
+    <label class="dcMsg">Aviso ao público (opcional)<input type="text" name="message" maxlength="300"></label>
+    <div class="dcCols">
+      <fieldset><legend>Controles</legend><div id="dcFlags"></div></fieldset>
+      <fieldset><legend>Lista de abertura</legend><div id="dcCheck"></div>
+        <label class="dcData">Certificado digital válido até<input type="date" name="cert_valid_until"></label></fieldset>
+    </div>
+    <div class="dcAbrir" id="dcAbrir" hidden><label>Para abrir, digite ABRIR O DELIVERY<input type="text" name="confirm" autocomplete="off"></label></div>
+    <p class="erroC" id="dcErr" role="alert"></p>
+    <div class="dcPe"><span class="sim" id="dcDono"></span><button class="btn pri" type="submit" id="dcSalvar">Salvar alterações</button></div>
+  </form>
+  <div class="card" style="margin-top:14px"><h2>Últimas alterações</h2><ul class="lista" id="dcLog"></ul></div>
+</section>
+
 </div></div>
 
 <div class="veu" id="veu"></div>
@@ -671,8 +729,9 @@ i.r.e{background:var(--fv)}i.d.s{background:var(--fr)}
 </aside>
 <div class="toast" id="toast" role="status"></div>
 
-<link rel="stylesheet" href="/assets/gestao/gestao-360.css?v=20261223c">
+<link rel="stylesheet" href="/assets/gestao/gestao-360.css?v=20261224v4">
 <script src="/delivery-config.js?v=20261210"></script>
-<script src="/assets/gestao/gestao.js?v=20261223c" defer></script>
+<script src="/assets/gestao/gestao.js?v=20261224v4" defer></script>
+<script src="/assets/gestao/gestao-marketing.js?v=20261225v41" defer></script>
 </body>
 </html>

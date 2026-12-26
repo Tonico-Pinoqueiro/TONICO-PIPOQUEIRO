@@ -1,105 +1,37 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
-    <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-
-    <meta name="robots" content="noindex,follow">
-
-    <title>Minha conta | Tonico Pipoqueiro</title>
-
-    <link rel="icon" href="/favicon.ico">
-
-    <link rel="stylesheet" href="/cliente.css?v=1">
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-
-    <script src="/delivery-config.js" defer></script>
-
-    <script src="/cliente-auth.js?v=2" defer></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#12245a">
+<title>Minha conta | Tonico Pipoqueiro</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/assets/conta/conta.css?v=20261225v41">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<script src="/qrcode.js?v=20261210" defer></script>
+<script src="/delivery-config.js?v=20261210" defer></script>
+<script src="/assets/conta/conta.js?v=20261225v41" defer></script>
 </head>
-
-<body data-page="minha-conta">
-
-    <header>
-
-        <a href="/index.html">
-            <img src="/assets/logo-tonico-420.webp"
-                 alt="Tonico Pipoqueiro">
-        </a>
-
-        <a href="/delivery.html">
-            Voltar ao cardápio
-        </a>
-
-    </header>
-
-    <main>
-
-        <aside>
-
-            <span>CLUBE DA PIPOCA</span>
-
-            <h2>Uma tradição que aproxima.</h2>
-
-            <p>Pipoca premium desde 1977.</p>
-
-        </aside>
-
-        <article>
-
-            <h1>Minha conta</h1>
-
-            <p>
-                Seu acesso é protegido por um código
-                enviado ao seu e-mail.
-                Não é necessário criar senha.
-            </p>
-
-            <section id="perfil" hidden>
-
-                <h2 id="nome"></h2>
-
-                <p id="email"></p>
-
-                <p id="telefone"></p>
-
-                <a class="btn" href="/delivery.html">
-                    Fazer pedido
-                </a>
-
-                <a class="link" href="/acompanhar.html">
-                    Acompanhar pedido pelo código
-                </a>
-
-                <button id="sair" type="button">
-                    Sair
-                </button>
-
-            </section>
-
-            <p id="status"
-               role="status"
-               aria-live="polite">
-            </p>
-
-        </article>
-
-    </main>
-
-    <footer>
-
-        Tonico Pipoqueiro ·
-
-        <a href="/privacidade.html">
-            Privacidade
-        </a>
-
-    </footer>
-
+<body class="cc">
+<a class="cc-pular" href="#cc-conteudo">Pular para o conteúdo</a>
+<header class="cc-topo">
+  <div class="cc-topo-in">
+    <a href="/" class="cc-logo"><img src="/assets/logo-tonico-420.webp" alt="Tonico Pipoqueiro — início" width="420" height="149"></a>
+    <a href="/delivery" class="cc-voltar">Voltar ao cardápio</a>
+  </div>
+</header>
+<div class="cc-aviso" id="cc-aviso" hidden></div>
+<main class="cc-corpo" id="cc-conteudo">
+  <nav class="cc-menu" id="cc-menu" aria-label="Minha conta" hidden></nav>
+  <section class="cc-tela" id="cc-tela" aria-live="polite">
+    <p class="cc-carregando" role="status">Carregando sua conta…</p>
+  </section>
+</main>
+<footer class="cc-rodape">
+  Tonico Pipoqueiro – Clube Pipoca · desde 1977 ·
+  <a href="/privacidade.html">Privacidade</a>
+</footer>
+<noscript><p class="cc-noscript">Ative o JavaScript para acessar a sua conta.</p></noscript>
 </body>
-
 </html>
