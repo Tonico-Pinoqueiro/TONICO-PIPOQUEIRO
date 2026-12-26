@@ -673,3 +673,9 @@ body.dl { background: #fff; }
 /* Categorias: ícones ilustrados (opção A, aprovada em 25/12/2026) */
 .dl-aba-icone { background: var(--dl-cinza); display: grid; place-items: center; }
 .dl .dl-aba-icone img { width: 70%; height: 80%; object-fit: contain; }
+
+/* V4.2: garrafas inteiras na sacola, sem corte. */
+.dl-linhas .dl-foto-bebida img {
+  width:100%; height:100%; object-fit:contain!important;
+  object-position:center; padding:4px; box-sizing:border-box;
+}

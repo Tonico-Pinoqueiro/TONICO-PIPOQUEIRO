@@ -85,7 +85,7 @@
     const caixa = el("section", { class: "ac-card ac-pagamento", "aria-labelledby": "ac-pg-t" });
     const titulo = (t, tipo) => el("h2", { id: "ac-pg-t", class: "ac-pg-titulo " + (tipo || "") }, t);
     if (o.status === "cancelado") {
-      caixa.append(titulo("Pedido cancelado", "no"), el("p", { text: o.cancelado_pelo_cliente ? "Você cancelou este pedido antes do pagamento. Nada foi cobrado." : "Este pedido foi cancelado. Se um pagamento foi feito, a equipe confere e devolve." }),
+      caixa.append(titulo("Pedido cancelado", "no"), el("p", { text: o.cancelado_pelo_cliente ? "Você cancelou este pedido antes da confirmação. Se já pagou, fale com a equipe para conferência." : "Este pedido foi cancelado. Se um pagamento foi feito, a equipe confere e devolve." }),
         el("a", { class: "dl-botao dl-botao-laranja", href: "/delivery" }, el("span", { text: "Fazer um novo pedido" })));
       return caixa;
     }
@@ -94,11 +94,11 @@
       if (o.cancelavel) caixa.append(el("div", { class: "ac-pg-botoes" }, el("button", { type: "button", class: "dl-botao dl-botao-secundario ac-cancelar", onclick: abrirCancelamento }, el("span", { text: "Cancelar pedido" }))));
       return caixa;
     }
-    if (o.pago || pagamento?.pago || pg.situacao === "pago") {
+    if ((!ONLINE && o.pago) || pagamento?.pago || pg.situacao === "pago") {
       const det = [pg.metodo === "credit_card" ? "Cartão de crédito" + (pg.parcelas > 1 ? " em " + pg.parcelas + "x" : " à vista") : pg.metodo === "pix" ? "Pix" : o.payment,
         pg.cobrado_centavos ? "valor cobrado " + brl(pg.cobrado_centavos / 100) : ""].filter(Boolean).join(" · ");
       caixa.append(titulo("Pagamento confirmado", "ok"), el("p", { text: det }),
-        pg.comprovante && /^https:\/\//.test(pg.comprovante) ? el("a", { class: "dl-link", href: pg.comprovante, target: "_blank", rel: "noopener", text: "Ver comprovante da InfinitePay" }) : null);
+        pg.comprovante && /^https:\/\//.test(pg.comprovante) ? el("a", { class: "dl-link", href: pg.comprovante, target: "_blank", rel: "noopener", text: "Ver comprovante da InfinitePay" }) : document.createTextNode(String()));
       return caixa;
     }
     if (pg.situacao === "revisao") { caixa.append(titulo("Pagamento em análise", "al"), el("p", { text: "Recebemos um aviso de pagamento que a equipe precisa conferir. Se precisar, fale com o Tonico." })); return caixa; }
@@ -176,11 +176,12 @@
       [o, catalogo] = await Promise.all([tonicoApi.rpc("delivery_pedido_resumo", { p_token: token }), catalogo ? catalogo : tonicoApi.rpc("delivery_catalog", {}).catch(() => null)]);
     } catch (e) { msg.textContent = "Sem conexão no momento. Tentando de novo…"; timer = setTimeout(carregar, 20000); return; }
     if (!o) { msg.textContent = "Pedido não encontrado. Confira o link ou fale com o Tonico no WhatsApp."; view.hidden = true; return; }
-    if (ONLINE && o.status !== "cancelado" && !o.sem_cobranca) {
+    if (ONLINE && !o.sem_cobranca) {
       try {
         if (tx && slug && tentativas === 0) await chamar("infinitepay-check-status", { token, transaction_nsu: tx, slug }).catch(() => null);
         pagamento = await chamar("infinitepay-check-status", { token });
         if (pagamento.pago && !o.pago) o = await tonicoApi.rpc("delivery_pedido_resumo", { p_token: token });
+        o.pago = pagamento.pago === true;
       } catch { pagamento = null; }
     }
     msg.textContent = ""; view.hidden = false;

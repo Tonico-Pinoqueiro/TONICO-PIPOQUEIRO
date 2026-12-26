@@ -46,7 +46,7 @@
   };
   const ic = (n, rot) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); if (rot) { s.setAttribute("role", "img"); s.setAttribute("aria-label", rot); } else s.setAttribute("aria-hidden", "true"); s.innerHTML = P[n] || ""; return s; };
 
-  const TELAS = [["inicio", "Início"], ["pedidos", "Meus pedidos"], ["amigos", "Clube de Amigos"], ["pontos", "Meus pontos"], ["cupons", "Meus cupons"],
+  const TELAS = [["inicio", "Início"], ["pedidos", "Meus pedidos"], ["amigos", "Clube de Amigos Tonico"], ["pontos", "Programa de Fidelidade Tonico"], ["cupons", "Meus cupons"],
     ["aniversario", "Aniversário Premiado"], ["dados", "Meus dados"], ["enderecos", "Meus endereços"], ["ajuda", "Ajuda"]];
   const STATUS = { recebido: "Aguardando pagamento", aceito: "Pagamento confirmado", preparando: "Em preparo", pronto: "Pronto", a_caminho: "A caminho", entregue: "Entregue", cancelado: "Cancelado" };
 
@@ -293,7 +293,7 @@
       "Um benefício por pedido. A recompensa não pode ser trocada por dinheiro. A entrega da pipoca grátis é paga à parte.",
     ];
     return [
-      cabecalho("amigos", "Clube de Amigos"),
+      cabecalho("amigos", "Clube de Amigos Tonico"),
       h("section", { class: "cc-am-hero" },
         h("div", { class: "cc-am-hero-texto" },
           h("p", { class: "cc-am-selo", text: "Tradição desde 1977 · Pipoca Premium" }),
@@ -424,7 +424,7 @@
     };
     const TIPO = { indicacao: "Indicação confirmada", compra_propria: "Compra concluída", bonus: "Bônus", ajuste: "Ajuste da equipe", reserva: "Resgate", liberacao: "Resgate cancelado", estorno: "Estorno", expiracao: "Pontos vencidos" };
     return [
-      cabecalho("pontos", "Meus pontos"),
+      cabecalho("pontos", "Programa de Fidelidade Tonico"),
       p.devedor ? erroBox("Seu saldo ficou negativo por causa de um estorno. Novos resgates ficam bloqueados até regularizar.") : null,
       h("div", { class: "cc-numeros cinco" },
         h("div", {}, h("b", { text: String(p.saldo) }), h("small", { text: p.saldo === 1 ? "ponto disponível" : "pontos disponíveis" })),
@@ -648,7 +648,7 @@
         q("Como ganho pontos?", "Com as suas compras: cada pedido pago e concluído na sua conta soma pontos para o Kit Pipoca em Família. Pedidos cancelados não contam."),
         q("Como funciona o Clube de Amigos?", "Compartilhe o seu código. Quando um amigo novo faz a primeira compra com ele (a partir de R$ 25,00 em produtos, paga e concluída), você soma 1 indicação. Com 3 amigos você ganha uma Pipoca Pequena, com 5 uma Pipoca Média e com 10 uma Pipoca MAX. O amigo ganha 10% de desconto na primeira compra, até R$ 5,00."),
         q("Quanto vale um kit?", (publico.pontos_por_kit || 10) + " pontos valem 1 Kit Pipoca em Família: 1 Pipoca MAX Saco Família e 1 Coca-Cola Sabor Original de 2 litros. Os pontos não viram dinheiro."),
-        q("Os pontos vencem?", "Sim, conforme a regra publicada no momento da liberação. A data do próximo vencimento aparece em Meus pontos."),
+        q("Os pontos vencem?", "Sim, conforme a regra publicada no momento da liberação. A data do próximo vencimento aparece no Programa de Fidelidade Tonico."),
         q("Posso comprar sem conta?", "Pode. A conta só é necessária para usar cupons, indicar amigos, juntar pontos e receber o presente de aniversário."),
         q("Como altero o aniversário?", "Depois de salva, a data só muda por pedido de correção em Meus dados. A equipe confere e responde."),
         q("Como peço a exclusão dos meus dados?", "Fale com a equipe pelo WhatsApp. Guardamos apenas o que a lei exige para pedidos e documentos fiscais.")),

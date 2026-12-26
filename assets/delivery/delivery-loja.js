@@ -806,11 +806,11 @@
         el("p", { text: "Sua sacola anterior tinha itens que saíram do cardápio: " + antigos.map(a => a.name).join(", ") + ". Remova-os para finalizar." }),
         el("button", { type: "button", class: "dl-link", text: "Remover itens antigos", onclick: () => { try { localStorage.removeItem(CHAVE_ANTIGA); } catch {} renderCarrinho(); } })));
     }
-    if (carrinho.length && t.subtotal < minimo) alertas.push(el("p", { class: "dl-alerta", text: "Faltam " + brl(minimo - t.subtotal) + " para o pedido mínimo de " + brl(minimo) + (linhaPremio() ? " (a pipoca grátis conta no valor dos produtos)." : ".") }));
+    if (carrinho.length && (t.subtotal < minimo && !valorPremio())) alertas.push(el("p", { class: "dl-alerta", text: "Faltam " + brl(minimo - t.subtotal) + " para o pedido mínimo de " + brl(minimo) + (linhaPremio() ? " (a pipoca grátis conta no valor dos produtos)." : ".") }));
     if (!C.settings.open) alertas.push(el("p", { class: "dl-alerta", text: horarioTexto().status + ". " + horarioTexto().detalhe + (TESTE ? " (Na versão de teste dá para conferir o pedido mesmo assim.)" : "") }));
     if (t.invalidos) alertas.push(el("p", { class: "dl-alerta", text: "Há itens indisponíveis na sacola. Remova ou edite para continuar." }));
 
-    const bloqueado = !carrinho.length || t.invalidos > 0 || antigos.length > 0 || t.subtotal < minimo || (!C.settings.open && !TESTE);
+    const bloqueado = !carrinho.length || t.invalidos > 0 || antigos.length > 0 || (t.subtotal < minimo && !valorPremio()) || (!C.settings.open && !TESTE);
     const aplicado = desconto > 0;
     const acoes = carrinho.length ? el("div", { class: "dl-acoes-pedido" },
       el("button", { type: "button", class: "dl-acao" + (aplicado && !valorPremio() ? " dl-acao-ok" : ""), onclick: () => { etapa = "cupons"; renderCarrinho(); } },
@@ -994,7 +994,7 @@
       el("input", { type: "radio", name: nome, value: valor, checked: marcado }),
       el("span", { class: "dl-opcao-icone", html: icone }),
       el("span", { class: "dl-opcao-texto" }, el("strong", { text: titulo }), texto ? el("small", { text: texto }) : null));
-    const modoSalvo = salvo.mode === "Retirada na loja" ? "Retirada na loja" : "Entrega";
+    const modoSalvo = PAGAMENTO_ONLINE || salvo.mode === "Retirada na loja" ? "Retirada na loja" : "Entrega";
     // Só InfinitePay, Pix e cartão de crédito (parcelas com as taxas da InfinitePay pagas pelo cliente). Sem débito, sem boleto.
     const pagamentoSalvo = salvo.payment === "Cartão de crédito" && PAGAMENTO_ONLINE ? "Cartão de crédito" : salvo.payment === "Pix" || !PAGAMENTO_ONLINE ? "Pix" : "";
     const endereco = el("div", { class: "dl-endereco" },
@@ -1022,9 +1022,9 @@
         campo("name", "Seu nome", { autocomplete: "name", maxlength: "100" }), telefone),
       el("fieldset", { class: "dl-bloco" }, el("legend", { text: "Como você quer receber?" }),
         el("div", { class: "dl-escolhas" },
-          opcao("mode", "Entrega", MOTO, "Entrega", "Pelo Uber, paga no app quando o pedido ficar pronto", modoSalvo === "Entrega"),
+          PAGAMENTO_ONLINE ? null : opcao("mode", "Entrega", MOTO, "Entrega", "Pelo Uber, paga no app quando o pedido ficar pronto", modoSalvo === "Entrega"),
           opcao("mode", "Retirada na loja", LOJA, "Retirar na loja", "Jardim Satélite, sem custo", modoSalvo === "Retirada na loja")),
-        endereco, retirada),
+        PAGAMENTO_ONLINE ? el("p", {class:"dl-nota",text:"Entrega Uber Direct em integração. Por enquanto o checkout online está disponível para retirada."}) : null, endereco, retirada),
       total > 0 ? el("fieldset", { class: "dl-bloco" }, el("legend", { text: "Pagamento" }),
         el("div", { class: "dl-escolhas dl-escolhas-coluna" },
           opcao("payment", "Pix", PIX, "Pix", "Aprovação na hora", pagamentoSalvo === "Pix"),
