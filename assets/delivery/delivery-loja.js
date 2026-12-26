@@ -58,7 +58,23 @@
   const CATEGORIAS = {};
   const SABORES = {};
   let carrinho = lerCarrinho();
+  // Campanhas lidas do servidor (null = não instaladas ou indisponíveis: a loja segue sem benefícios)
+  let CAMP = null;
+  // Código de indicação do link (?ref=). Só leva o código: quem decide se vale é o servidor.
+  const CHAVE_REF = "tonico-ref";
+  const FORMATO_REF = /^[A-HJ-NP-Z2-9]{8}$/;
+  (() => {
+    const ref = (new URLSearchParams(location.search).get("ref") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    try { if (FORMATO_REF.test(ref)) sessionStorage.setItem(CHAVE_REF, ref); } catch {}
+  })();
+  const codigoRef = () => { try { const r = sessionStorage.getItem(CHAVE_REF) || ""; return FORMATO_REF.test(r) ? r : ""; } catch { return ""; } };
+  // Benefício escolhido no checkout (só um por pedido)
+  let beneficio = { tipo: "", cupom: "", previa: null };
+  // Pagamento online pela InfinitePay (Pix e cartão de crédito). Desligado até a publicação das funções.
+  const PAGAMENTO_ONLINE = window.tonicoDeliveryConfig?.pagamentoOnline === true;
   let pedidoEmAndamento = null;
+  // Clube de Amigos e Meus pedidos aparecem só para quem entrou na conta (decisão de 25/12/2026)
+  let LOGADO = false;
 
   function lerCarrinho() {
     try {
@@ -289,7 +305,8 @@
           foto(imagem),
           el("span", { class: "dl-destaque-texto" },
             el("span", { class: "dl-destaque-nome", text: nome }),
-            el("span", { class: "dl-destaque-preco" }, p.price_prefix ? el("small", { text: p.price_prefix }) : null, brl(centavos(p.price)))));
+            el("span", { class: "dl-destaque-preco" }, p.price_prefix ? el("small", { text: p.price_prefix }) : null, brl(centavos(p.price)))),
+          el("span", { class: "dl-destaque-mais", html: MAIS, "aria-hidden": "true" }));
       })));
       $("h2", s).append(C.settings.highlight_title);
       area.append(s);
@@ -317,18 +334,27 @@
       $("#dl-sec-" + id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     };
     const nav = $(".dl-categorias .dl-abas");
-    nav.replaceChildren(...itens.map(([id, nome], i) => el("button", { type: "button", class: "dl-aba", dataset: { alvo: id },
-      "aria-current": i === 0 ? "true" : null, text: nome, onclick: () => irPara(id) })));
+    // Cartões com ícone ilustrado (opção A aprovada em 25/12); sem ícone próprio, usa a foto oficial de um produto
+    const ICONES_CAT = ["pipoca", "algodao", "copo", "mais", "presente"];
+    const fotoCat = id => {
+      const ic = CATEGORIAS[id]?.icon;
+      if (ICONES_CAT.includes(ic)) return "/assets/delivery/icones/" + ic + ".svg";
+      const ps = C.products.filter(p => p.category_id === id && p.image); return (ps.find(p => /media|algodao|combo-familia|coca-original-2l/.test(p.id)) || ps[0])?.image;
+    };
+    nav.replaceChildren(...itens.filter(([id]) => id !== "destaques").map(([id, nome], i) => el("button", { type: "button", class: "dl-aba", dataset: { alvo: id }, "aria-current": i === 0 ? "true" : null, onclick: () => irPara(id) },
+      el("span", { class: "dl-aba-foto" + (ICONES_CAT.includes(CATEGORIAS[id]?.icon) ? " dl-aba-icone" : "") }, fotoCat(id) ? el("img", { src: fotoCat(id), alt: "", loading: "lazy", decoding: "async" }) : null),
+      el("span", { class: "dl-aba-nome", text: nome }))));
     // Janela "Categorias" (botão ☰), no modelo das lojas de delivery
     const janela = $(".dl-cat-janela");
     $(".dl-cat-lista").replaceChildren(...itens.map(([id, nome]) => el("li", {},
       el("button", { type: "button", class: "dl-cat-item", dataset: { alvo: id }, text: nome,
         onclick: () => { janela.close(); irPara(id); } }))));
-    $(".dl-menu-cat").onclick = () => {
+    const abrirJanela = () => {
       const atual = $(".dl-categorias .dl-aba[aria-current]")?.dataset.alvo;
       for (const b of $$(".dl-cat-item")) b.toggleAttribute("aria-current", b.dataset.alvo === atual);
       janela.showModal();
     };
+    for (const b of $$('[data-nav="categorias"]')) b.onclick = abrirJanela;
     $(".dl-cat-fechar").onclick = () => janela.close();
     janela.onclick = e => { if (e.target === janela) janela.close(); };
     const fade = () => { nav.classList.toggle("dl-rola", nav.scrollWidth > nav.clientWidth + 2); nav.classList.toggle("dl-fim", nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4); };
@@ -345,7 +371,7 @@
           pedido = 0;
           const secoes = $$(".dl-secao:not([hidden])");
           let atual = secoes[0];
-          const linha = $(".dl-categorias").getBoundingClientRect().bottom + 40;
+          const linha = ($(".dl-app")?.getBoundingClientRect().bottom || 0) + 60;
           for (const s of secoes) if (s.getBoundingClientRect().top <= linha) atual = s;
           if (atual) marcarAba(atual.dataset.aba, false);
         });
@@ -365,16 +391,9 @@
 
   // ---------- Pesquisa e compartilhar ----------
   function montarPesquisa() {
-    const botao = $('[data-acao="pesquisar"]');
-    const caixa = $(".dl-pesquisa");
     const campo = $("#dl-busca");
-    botao.onclick = () => {
-      caixa.hidden = !caixa.hidden;
-      botao.setAttribute("aria-expanded", String(!caixa.hidden));
-      if (!caixa.hidden) campo.focus(); else { campo.value = ""; filtrar(""); }
-    };
     campo.addEventListener("input", () => filtrar(campo.value));
-    campo.addEventListener("keydown", e => { if (e.key === "Escape") botao.click(); });
+    campo.addEventListener("keydown", e => { if (e.key === "Escape") { campo.value = ""; filtrar(""); } });
   }
   function filtrar(texto) {
     const termos = normalizar(texto).split(/\s+/).filter(Boolean);
@@ -602,7 +621,7 @@
   const chaveLinha = l => [l.product_id, JSON.stringify(Object.entries(l.choices || {}).sort()), l.flavor || "", String(l.with_cheese ?? ""), l.cheese || 0, (l.note || "").trim()].join("|");
   const cryptoId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
-  // ---------- Barra inferior ----------
+  // ---------- Sacola no topo e barra inferior ----------
   function atualizarBarra() {
     const barra = $(".dl-barra");
     if (!C) return;
@@ -612,93 +631,341 @@
     corpo.classList.toggle("dl-com-barra", carrinho.length > 0);
     $(".dl-barra-qtd").textContent = plural(qtd, "item", "itens");
     $(".dl-barra-total").textContent = brl(t.subtotal);
+    for (const q of $$(".dl-sacola-qtd")) { q.textContent = qtd > 99 ? "99+" : String(qtd); q.hidden = !qtd; }
+    for (const b of $$(".dl-sacola")) b.setAttribute("aria-label", qtd ? "Abrir a sacola: " + plural(qtd, "item", "itens") + ", " + brl(t.subtotal) : "Abrir a sacola (vazia)");
+    if (beneficio.previa) beneficio.desatualizado = true;
   }
 
-  // ---------- Carrinho e finalização ----------
+  // ---------- Sacola, cupons e finalização ----------
   const dialogoCarrinho = $(".dl-carrinho");
   const conteudoCarrinho = $(".dl-carrinho-conteudo");
   let etapa = "itens";
+  const troca = (...nos) => conteudoCarrinho.replaceChildren(...nos.flat().filter(n => n != null && n !== false));
+  let preBeneficio = null;      // benefício escolhido na Central do Cliente ("Usar no pedido")
+  let contaCupons = null;       // cliente_cupons (só com conta)
+  const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
+  const SETA_DIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+  const LIXO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  const CUPOM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9.5 9.5h.01M14.5 14.5h.01M15 9l-6 6"/></svg>';
+  const AMIGOS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.4 0 4.2 1.4 5 4"/></svg>';
+  const PRESENTE_ICONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M2.5 9h19v-3h-19zM12 6v14M12 6c-1.5-3-5-3.5-5.5-1.5S9.5 6 12 6zm0 0c1.5-3 5-3.5 5.5-1.5S14.5 6 12 6z"/></svg>';
 
   function abrirCarrinho() {
-    etapa = "itens";
+    try { const p = JSON.parse(sessionStorage.getItem("tonico-beneficio") || "null"); sessionStorage.removeItem("tonico-beneficio"); if (p && ["cupom", "aniversario"].includes(p.tipo)) preBeneficio = p; } catch {}
+    etapa = preBeneficio && carrinho.length ? "cupons" : "itens";
     renderCarrinho();
     if (!dialogoCarrinho.open) dialogoCarrinho.showModal();
     medir("view_cart", carrinho.filter(l => calcular(l).valido));
+    atualizarConta();
   }
-  function cabecalhoCarrinho(titulo) {
-    return [el("button", { type: "button", class: "dl-fechar", "aria-label": "Fechar", text: "×", onclick: () => dialogoCarrinho.close() }),
-      el("h2", { id: "dl-carrinho-titulo", text: titulo })];
+  function abrirCupons() {
+    etapa = "cupons";
+    renderCarrinho();
+    if (!dialogoCarrinho.open) dialogoCarrinho.showModal();
   }
+  // Lê na conta os cupons e a pipoca reservada do Clube de Amigos (sem conta: nada)
+  async function atualizarConta() {
+    const sessao = CAMP ? await sessaoCliente() : null;
+    const antes = JSON.stringify(contaCupons);
+    if (!sessao) contaCupons = null;
+    else { try { contaCupons = await rpcCliente("cliente_cupons", {}); } catch { contaCupons = null; } }
+    if (JSON.stringify(contaCupons) !== antes && dialogoCarrinho.open && etapa === "itens") renderCarrinho();
+    return contaCupons;
+  }
+  function cabecalhoCarrinho(titulo, voltar = null, extra = null) {
+    return [el("div", { class: "dl-tela-cabeca" },
+      el("button", { type: "button", class: "dl-voltar", "aria-label": voltar ? "Voltar" : "Voltar para a loja", html: SETA, onclick: voltar || (() => dialogoCarrinho.close()) }),
+      el("h2", { id: "dl-carrinho-titulo", text: titulo }),
+      extra || el("span", { class: "dl-tela-espaco", "aria-hidden": "true" }))];
+  }
+  const linhaPremio = () => carrinho.find(l => l.recompensa);
+  const valorPremio = () => { const l = linhaPremio(); return l && P[l.product_id] && calcular(l).valido ? centavos(P[l.product_id].price) : 0; };
+  const descontoAtual = () => valorPremio() || (beneficio.previa?.tipo ? beneficio.previa.valor_centavos : 0);
+  const nomeDesconto = () => valorPremio() ? "Pipoca grátis do Clube de Amigos" : (beneficio.previa?.nome || "Benefício");
+
+  function linhaSacola(linha) {
+    const p = P[linha.product_id];
+    const r = calcular(linha);
+    const detalhes = [];
+    if (p) for (const f of FIXOS[p.id] || []) if (P[f.product_id]) detalhes.push((f.quantity > 1 ? f.quantity + " × " : "") + P[f.product_id].display);
+    for (const e of r.escolhas) detalhes.push(e.produto.display + (e.acrescimo ? " (+ " + brl(e.acrescimo) + ")" : ""));
+    detalhes.push(...escolhasPipoca(linha));
+    if (linha.cheese) detalhes.push(linha.cheese + " adicional de queijo (" + linha.cheese * Number(C.settings.cheese_grams) + " g): + " + brl(r.queijo));
+    if (linha.note) detalhes.push("Obs.: " + linha.note);
+    if (r.economia > 0) detalhes.push("Economia do combo: " + brl(r.economia * linha.quantity));
+    const remover = () => { carrinho = carrinho.filter(l => l.uid !== linha.uid); salvarCarrinho(); medir("remove_from_cart", [linha]); renderCarrinho(); };
+    const premio = Boolean(linha.recompensa);
+    const preco = !r.valido ? null : premio
+      ? el("span", { class: "dl-linha-preco" }, el("s", { text: brl(r.total), "aria-label": "de " + brl(r.total) }), " ", el("strong", { text: brl(r.total - centavos(p.price)) }))
+      : el("span", { class: "dl-linha-preco", text: brl(r.total) });
+    return el("li", { class: "dl-linha" + (r.valido ? "" : " dl-linha-bloqueada") + (premio ? " dl-linha-premio" : "") },
+      foto(p, " dl-linha-foto"),
+      el("div", { class: "dl-linha-corpo" },
+        el("span", { class: "dl-linha-nome", text: p ? p.display : "Item que saiu do cardápio" }),
+        premio ? el("span", { class: "dl-selo-premio", text: "Clube de Amigos: grátis" }) : null,
+        detalhes.length || !r.valido ? el("ul", { class: "dl-linha-detalhes" }, detalhes.map(d => el("li", { text: d })), r.valido ? null : el("li", { class: "dl-nao-confere", text: r.motivo + ". Remova ou edite para continuar." })) : null,
+        preco),
+      el("div", { class: "dl-linha-acoes" },
+        p && p.available && !premio ? stepper(linha.quantity, 1, p.max_qty || 20, "quantidade de " + p.display, v => { linha.quantity = v; salvarCarrinho(); renderCarrinho(); }) : null,
+        p && p.available && !premio ? el("button", { type: "button", class: "dl-link", text: "Editar", onclick: () => { dialogoCarrinho.close(); abrirProduto(p.id, linha); } }) : null,
+        el("button", { type: "button", class: "dl-link", text: "Remover", onclick: remover })));
+  }
+
+  // Linha "Clube de Amigos": código do amigo (para quem foi indicado) e convite (para quem indica)
+  function blocoAmigo() {
+    if (!LOGADO || !CAMP?.indique) return null;
+    const ref = codigoRef();
+    const pct = CAMP.amigo_percentual || 10, teto = CAMP.amigo_teto_centavos || 500, minimo = CAMP.amigo_minimo_centavos || 2500;
+    const regra = pct + "% de desconto na primeira compra, até " + brl(teto) + ", em pedidos a partir de " + brl(minimo) + " em produtos.";
+    if (ref) {
+      return el("div", { class: "dl-acao dl-faixa-beneficio" },
+        el("span", { class: "dl-acao-icone", html: AMIGOS }),
+        el("span", { class: "dl-acao-texto" }, el("strong", { text: "Código de amigo " + ref }), el("small", { text: regra + " Conferido pelo servidor na sua primeira compra com conta." })),
+        el("button", { type: "button", class: "dl-link", text: "Remover", onclick: () => { try { sessionStorage.removeItem(CHAVE_REF); } catch {} if (beneficio.tipo === "indicacao") beneficio = { tipo: "", cupom: "", previa: null }; renderCarrinho(); } }));
+    }
+    const saida = el("p", { class: "dl-nota", role: "status" });
+    const campo = el("input", { type: "text", name: "amigo", maxlength: "12", autocomplete: "off", autocapitalize: "characters", placeholder: "Ex.: PRESENTE", "aria-label": "Código de amigo" });
+    const aplicar = el("button", { type: "submit", class: "dl-botao dl-botao-laranja", text: "Aplicar" });
+    const form = el("form", { class: "dl-resgatar", hidden: true, novalidate: true }, campo, aplicar);
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const cod = campo.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!FORMATO_REF.test(cod)) { saida.textContent = "O código de amigo tem 8 letras e números."; return; }
+      aplicar.disabled = true; saida.textContent = "Conferindo…";
+      try {
+        const v = await tonicoApi.rpc("delivery_indicacao_validar", { p_code: cod });
+        if (v?.valido) { try { sessionStorage.setItem(CHAVE_REF, v.codigo || cod); } catch {} renderCarrinho(); aviso("Código de amigo aplicado"); return; }
+        saida.textContent = v?.motivo || "Código não encontrado.";
+      } catch { saida.textContent = "Não foi possível conferir agora. Tente de novo."; }
+      aplicar.disabled = false;
+    };
+    const abrir = el("button", { type: "button", class: "dl-acao", "aria-expanded": "false", onclick: () => { form.hidden = !form.hidden; abrir.setAttribute("aria-expanded", String(!form.hidden)); if (!form.hidden) campo.focus(); } },
+      el("span", { class: "dl-acao-icone", html: AMIGOS }),
+      el("span", { class: "dl-acao-texto" }, el("strong", { text: "Tem um código de amigo?" }), el("small", { text: regra })),
+      el("span", { class: "dl-acao-seta", html: SETA_DIR }));
+    return el("div", { class: "dl-amigo" }, abrir, form, saida,
+      el("a", { class: "dl-acao dl-acao-convite", href: "/minha-conta.html#amigos" },
+        el("span", { class: "dl-acao-icone", html: PRESENTE_ICONE }),
+        el("span", { class: "dl-acao-texto" }, el("strong", { text: "Clube de Amigos: indique e ganhe pipoca" }), el("small", { text: "3 amigos, Pipoca Pequena grátis. 5 amigos, Pipoca Média. 10 amigos, Pipoca MAX." })),
+        el("span", { class: "dl-acao-seta", html: SETA_DIR })));
+  }
+  // Pipoca reservada no Clube de Amigos: o cliente coloca na sacola com um toque
+  function blocoPremio() {
+    const g = contaCupons?.amigos_resgate;
+    if (!g || linhaPremio()) return null;
+    const p = P[g.produto_id];
+    if (!p) return null;
+    const colocar = () => {
+      if (beneficio.tipo) aviso("Um benefício por pedido: o cupom foi trocado pela pipoca grátis");
+      beneficio = { tipo: "", cupom: "", previa: null };
+      carrinho.push({ uid: cryptoId(), product_id: p.id, quantity: 1, flavor: g.sabor || undefined, with_cheese: p.cheese_free_grams != null ? false : undefined, choices: {}, cheese: 0, note: "", recompensa: g.id });
+      salvarCarrinho(); renderCarrinho();
+    };
+    return el("div", { class: "dl-premio" },
+      foto(p, " dl-premio-foto"),
+      el("div", {}, el("strong", { text: "Sua " + p.display + " grátis está reservada" }),
+        el("small", { text: "Clube de Amigos" + (g.sabor && SABORES[g.sabor] ? ", sabor " + SABORES[g.sabor].name.toLowerCase() : "") + ". Não soma com cupom." })),
+      el("button", { type: "button", class: "dl-botao dl-botao-laranja", text: "Colocar na sacola", onclick: colocar, disabled: !p.available }));
+  }
+  async function revalidarBeneficio() {
+    if (!beneficio.tipo || !beneficio.desatualizado || revalidarBeneficio.rodando) return;
+    revalidarBeneficio.rodando = true;
+    beneficio.desatualizado = false;
+    try {
+      const p = await rpcCliente("cliente_beneficio_previa", { p_subtotal_centavos: totais().subtotal, p_lines: linhasParaPrevia(),
+        p_ref: beneficio.tipo === "indicacao" ? codigoRef() : null, p_coupon: beneficio.tipo === "cupom" ? beneficio.cupom : null, p_aniversario: beneficio.tipo === "aniversario" });
+      if (p.tipo) beneficio.previa = p;
+      else { aviso(p.erro || "O cupom não vale mais para esta sacola"); beneficio = { tipo: "", cupom: "", previa: null }; }
+    } catch {}
+    revalidarBeneficio.rodando = false;
+    if (dialogoCarrinho.open && etapa !== "cupons") renderCarrinho();
+  }
+
   function renderCarrinho() {
     if (etapa === "dados") return renderDados();
+    if (etapa === "cupons") return renderCupons();
+    if (beneficio.desatualizado) revalidarBeneficio();
     const antigos = itensAntigos();
     const t = totais();
     const minimo = centavos(C.settings.min_order);
-    const lista = el("ul", { class: "dl-linhas" }, carrinho.map(linha => {
-      const p = P[linha.product_id];
-      const r = calcular(linha);
-      const detalhes = [];
-      if (p) for (const f of FIXOS[p.id] || []) if (P[f.product_id]) detalhes.push((f.quantity > 1 ? f.quantity + " × " : "") + P[f.product_id].display);
-      for (const e of r.escolhas) detalhes.push(e.produto.display + (e.acrescimo ? " (+ " + brl(e.acrescimo) + ")" : ""));
-      detalhes.push(...escolhasPipoca(linha));
-      if (linha.cheese) detalhes.push(linha.cheese + " adicional de queijo (" + linha.cheese * Number(C.settings.cheese_grams) + " g): + " + brl(r.queijo));
-      if (linha.note) detalhes.push("Obs.: " + linha.note);
-      if (r.economia > 0) detalhes.push("Economia do combo: " + brl(r.economia * linha.quantity));
-      const remover = () => { carrinho = carrinho.filter(l => l.uid !== linha.uid); salvarCarrinho(); medir("remove_from_cart", [linha]); renderCarrinho(); };
-      return el("li", { class: "dl-linha" + (r.valido ? "" : " dl-linha-bloqueada") },
-        el("span", { class: "dl-linha-nome", text: linha.quantity + " × " + (p ? p.display : "Item que saiu do cardápio") }),
-        el("span", { class: "dl-linha-preco", text: r.valido ? brl(r.total) : "" }),
-        el("ul", { class: "dl-linha-detalhes" }, detalhes.map(d => el("li", { text: d })), r.valido ? null : el("li", { class: "dl-nao-confere", text: r.motivo + ". Remova ou edite para continuar." })),
-        el("div", { class: "dl-linha-acoes" },
-          p && p.available ? stepper(linha.quantity, 1, p.max_qty || 20, "quantidade de " + p.display, v => { linha.quantity = v; salvarCarrinho(); renderCarrinho(); }) : null,
-          p && p.available ? el("button", { type: "button", class: "dl-link", text: "Editar", onclick: () => { dialogoCarrinho.close(); abrirProduto(p.id, linha); } }) : null,
-          el("button", { type: "button", class: "dl-link", text: "Remover", onclick: remover })));
-    }));
+    const desconto = descontoAtual();
+    const lista = el("ul", { class: "dl-linhas" }, carrinho.map(linhaSacola));
 
     // Sugestões: nunca adicionam sozinhas, só abrem o produto
     const noCarrinho = new Set(carrinho.map(l => l.product_id));
     const sugestoes = [];
     if (P["algodao-doce"]?.available && !noCarrinho.has("algodao-doce")) sugestoes.push({ p: P["algodao-doce"], acao: () => abrirProduto("algodao-doce") });
     for (const b of C.products.filter(x => x.category_id === "bebidas" && x.available && x.size === "350 ml" && !noCarrinho.has(x.id)).slice(0, 3)) sugestoes.push({ p: b, acao: () => abrirProduto(b.id) });
-    const compativel = carrinho.find(l => P[l.product_id]?.cheese_ok && !l.cheese && calcular(l).valido);
+    const compativel = carrinho.find(l => P[l.product_id]?.cheese_ok && !l.cheese && !l.recompensa && calcular(l).valido);
     if (compativel && P[QUEIJO]?.available) sugestoes.push({ p: P[QUEIJO], rotulo: "Queijo extra em " + P[compativel.product_id].display, acao: () => { dialogoCarrinho.close(); abrirProduto(compativel.product_id, compativel); } });
-    // O queijo adicional (100 g) é um produto à parte: sugerido quando há Pipoca Premium no carrinho
     else if (P[QUEIJO]?.available && !noCarrinho.has(QUEIJO) && carrinho.some(l => P[l.product_id]?.flavor_ok)) sugestoes.push({ p: P[QUEIJO], acao: () => abrirProduto(QUEIJO) });
 
     const alertas = [];
     if (antigos.length) {
       alertas.push(el("div", { class: "dl-alerta", role: "alert" },
-        el("p", { text: "Seu carrinho anterior tinha itens que saíram do cardápio: " + antigos.map(a => a.name).join(", ") + ". Remova-os para finalizar." }),
+        el("p", { text: "Sua sacola anterior tinha itens que saíram do cardápio: " + antigos.map(a => a.name).join(", ") + ". Remova-os para finalizar." }),
         el("button", { type: "button", class: "dl-link", text: "Remover itens antigos", onclick: () => { try { localStorage.removeItem(CHAVE_ANTIGA); } catch {} renderCarrinho(); } })));
     }
-    if (carrinho.length && t.subtotal < minimo) alertas.push(el("p", { class: "dl-alerta", text: "Faltam " + brl(minimo - t.subtotal) + " para o pedido mínimo de " + brl(minimo) + "." }));
+    if (carrinho.length && t.subtotal < minimo) alertas.push(el("p", { class: "dl-alerta", text: "Faltam " + brl(minimo - t.subtotal) + " para o pedido mínimo de " + brl(minimo) + (linhaPremio() ? " (a pipoca grátis conta no valor dos produtos)." : ".") }));
     if (!C.settings.open) alertas.push(el("p", { class: "dl-alerta", text: horarioTexto().status + ". " + horarioTexto().detalhe + (TESTE ? " (Na versão de teste dá para conferir o pedido mesmo assim.)" : "") }));
-    if (t.invalidos) alertas.push(el("p", { class: "dl-alerta", text: "Há itens indisponíveis no carrinho. Remova ou edite para continuar." }));
+    if (t.invalidos) alertas.push(el("p", { class: "dl-alerta", text: "Há itens indisponíveis na sacola. Remova ou edite para continuar." }));
 
     const bloqueado = !carrinho.length || t.invalidos > 0 || antigos.length > 0 || t.subtotal < minimo || (!C.settings.open && !TESTE);
+    const aplicado = desconto > 0;
+    const acoes = carrinho.length ? el("div", { class: "dl-acoes-pedido" },
+      el("button", { type: "button", class: "dl-acao" + (aplicado && !valorPremio() ? " dl-acao-ok" : ""), onclick: () => { etapa = "cupons"; renderCarrinho(); } },
+        el("span", { class: "dl-acao-icone", html: CUPOM }),
+        el("span", { class: "dl-acao-texto" }, el("strong", { text: beneficio.previa?.tipo ? "Cupom aplicado" : "Inserir cupom" }),
+          el("small", { text: beneficio.previa?.tipo ? beneficio.previa.nome + ": − " + brl(beneficio.previa.valor_centavos) : "Cupom, presente de aniversário ou desconto de amigo" })),
+        el("span", { class: "dl-acao-seta", html: SETA_DIR })),
+      blocoPremio(), blocoAmigo()) : null;
+
     const totaisEl = carrinho.length ? el("div", { class: "dl-totais" },
       t.economia > 0 ? el("div", {}, el("span", { text: "Produtos (valor avulso)" }), el("span", { text: brl(t.subtotal + t.economia) })) : null,
       t.economia > 0 ? el("div", { class: "dl-desconto" }, el("span", { text: "Desconto dos combos" }), el("span", { text: "− " + brl(t.economia) })) : null,
       el("div", {}, el("span", { text: "Subtotal" }), el("span", { text: brl(t.subtotal) })),
-      el("div", {}, el("span", {}, "Entrega ", el("small", { text: "(Uber, paga por você no app quando o pedido ficar pronto) ou retirada na loja" })), el("span", { text: "—" })),
-      el("div", { class: "dl-total" }, el("span", { text: "Total dos produtos" }), el("span", { text: brl(t.subtotal) }))) : null;
+      aplicado ? el("div", { class: "dl-desconto" }, el("span", {}, nomeDesconto() + " ",
+        beneficio.previa?.tipo && !valorPremio() ? el("button", { type: "button", class: "dl-link", text: "Remover", onclick: () => { beneficio = { tipo: "", cupom: "", previa: null }; renderCarrinho(); } }) : null),
+        el("span", { text: "− " + brl(desconto) })) : null,
+      el("div", {}, el("span", { text: "Entrega" }), el("span", { class: "dl-suave", text: "na próxima etapa" })),
+      el("div", { class: "dl-total" }, el("span", { text: aplicado ? "Total estimado" : "Total dos produtos" }), el("span", { text: brl(Math.max(t.subtotal - desconto, 0)) })),
+      aplicado ? el("p", { class: "dl-nota", text: "O desconto é conferido de novo pelo servidor ao registrar o pedido." }) : null) : null;
 
-    conteudoCarrinho.replaceChildren(
-      ...cabecalhoCarrinho("Seu carrinho"),
+    const esvaziar = carrinho.length ? el("button", { type: "button", class: "dl-lixo", "aria-label": "Esvaziar a sacola", html: LIXO, onclick: () => {
+      if (!confirm("Deseja tirar todos os itens da sacola?")) return;
+      medir("remove_from_cart", carrinho); carrinho = []; beneficio = { tipo: "", cupom: "", previa: null }; salvarCarrinho(); renderCarrinho(); } }) : null;
+
+    troca(
+      ...cabecalhoCarrinho("Meu pedido", null, esvaziar),
       el("div", { class: "dl-folha-rolagem" },
-        carrinho.length ? lista : el("p", { class: "dl-vazio", text: "Seu carrinho está vazio." }),
-        alertas,
+        carrinho.length ? lista : el("div", { class: "dl-vazio" }, el("p", { text: "Sua sacola está vazia." }),
+          el("button", { type: "button", class: "dl-botao dl-botao-secundario", text: "Ver o cardápio", onclick: () => dialogoCarrinho.close() })),
+        alertas, acoes,
         sugestoes.length && carrinho.length ? el("div", { class: "dl-sugestoes" }, el("h3", { text: "Peça também" }),
           el("div", { class: "dl-sugestoes-lista" }, sugestoes.map(s => el("button", { type: "button", class: "dl-sugestao", onclick: s.acao },
             foto(s.p), el("span", { text: s.rotulo || s.p.display }), el("strong", { text: brl(centavos(s.p.price)) }))))) : null,
         totaisEl),
-      el("div", { class: "dl-folha-rodape" },
-        el("button", { type: "button", class: "dl-botao dl-botao-secundario", text: "Continuar comprando", onclick: () => dialogoCarrinho.close() }),
-        el("button", { type: "button", class: "dl-botao", disabled: bloqueado, onclick: () => { etapa = "dados"; renderCarrinho(); medir("begin_checkout", carrinho); } },
-          el("span", { text: "Finalizar pedido" }), el("span", { text: brl(t.subtotal) }))));
+      carrinho.length ? el("div", { class: "dl-folha-rodape dl-rodape-coluna" },
+        el("div", { class: "dl-rodape-total" }, el("span", { text: aplicado ? "Total estimado" : "Subtotal" }), el("strong", { text: brl(Math.max(t.subtotal - desconto, 0)) })),
+        el("button", { type: "button", class: "dl-botao dl-botao-laranja", disabled: bloqueado, onclick: () => { etapa = "dados"; renderCarrinho(); medir("begin_checkout", carrinho); } },
+          el("span", { text: "Continuar" }), el("span", { class: "dl-botao-seta", html: SETA_DIR }))) : null);
+  }
+
+  // ---------- Meus cupons ----------
+  async function aplicarBeneficio(acao, saida, botao) {
+    if (linhaPremio()) { saida.textContent = "Um benefício por pedido: para usar este cupom, tire a pipoca grátis do Clube de Amigos da sacola."; return; }
+    if (!carrinho.length) { saida.textContent = "Coloque produtos na sacola para aplicar um cupom."; return; }
+    if (!(await sessaoCliente())) { saida.textContent = "Entre na sua conta para usar cupons."; return; }
+    const cupom = acao.tipo === "cupom" ? String(acao.cupom || acao.codigo || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24) : "";
+    if (acao.tipo === "cupom" && !cupom) { saida.textContent = "Digite o código do cupom."; return; }
+    if (botao) botao.disabled = true;
+    saida.textContent = "Conferindo no servidor…";
+    try {
+      const p = await rpcCliente("cliente_beneficio_previa", { p_subtotal_centavos: totais().subtotal, p_lines: linhasParaPrevia(),
+        p_ref: acao.tipo === "indicacao" ? codigoRef() : null, p_coupon: cupom || null, p_aniversario: acao.tipo === "aniversario" });
+      if (p.tipo) { beneficio = { tipo: acao.tipo, cupom, previa: p }; etapa = "itens"; renderCarrinho(); aviso(p.nome + ": aplicado"); return; }
+      saida.textContent = p.erro || "Este cupom não vale para a sacola atual.";
+    } catch (e) { saida.textContent = e.message; }
+    if (botao) botao.disabled = false;
+  }
+  function cartaoCupom({ titulo, detalhe, acao, motivo, aplicado }) {
+    const saida = el("p", { class: "dl-cupom-msg", role: "status" });
+    const botao = acao ? el("button", { type: "button", class: "dl-botao dl-botao-laranja dl-botao-pequeno", text: aplicado ? "Remover" : "Aplicar" }) : null;
+    if (botao) botao.onclick = () => {
+      if (aplicado) { beneficio = { tipo: "", cupom: "", previa: null }; renderCarrinho(); return; }
+      aplicarBeneficio(acao, saida, botao);
+    };
+    return el("article", { class: "dl-cupom" + (acao ? "" : " dl-cupom-off") + (aplicado ? " dl-cupom-aplicado" : "") },
+      el("span", { class: "dl-cupom-icone", html: CUPOM }),
+      el("div", { class: "dl-cupom-texto" }, el("strong", { text: titulo }), detalhe ? el("small", { text: detalhe }) : null, motivo ? el("small", { class: "dl-cupom-motivo", text: motivo }) : null, saida),
+      botao);
+  }
+  function renderCupons() {
+    const voltar = () => { etapa = "itens"; renderCarrinho(); };
+    const saida = el("p", { class: "dl-nota", role: "status" });
+    const campo = el("input", { name: "cupom", type: "text", maxlength: "24", placeholder: "Código promocional", autocomplete: "off", autocapitalize: "characters", "aria-label": "Código promocional" });
+    const resgatar = el("button", { type: "submit", class: "dl-botao dl-botao-laranja", text: "Resgatar" });
+    const form = el("form", { class: "dl-resgatar", novalidate: true }, campo, resgatar);
+    form.onsubmit = e => { e.preventDefault(); aplicarBeneficio({ tipo: "cupom", cupom: campo.value }, saida, resgatar); };
+    const lista = el("div", { class: "dl-cupons" }, el("p", { class: "dl-nota", text: "Carregando seus cupons…" }));
+    troca(
+      ...cabecalhoCarrinho("Meus cupons", voltar),
+      el("div", { class: "dl-folha-rolagem dl-cupons-tela" }, form, saida, lista),
+      el("div", { class: "dl-folha-rodape" }, el("button", { type: "button", class: "dl-botao dl-botao-secundario", text: "Voltar para a sacola", onclick: voltar })));
+    (async () => {
+      const sessao = CAMP ? await sessaoCliente() : null;
+      if (!lista.isConnected) return;
+      if (!sessao) {
+        lista.replaceChildren(el("div", { class: "dl-entrar" },
+          el("p", { text: "Entre na sua conta ou crie uma para usar cupons e benefícios. Sua sacola continua guardada." }),
+          el("div", { class: "dl-escolhas" },
+            el("a", { class: "dl-botao dl-botao-laranja", href: "/login.html?voltar=carrinho", text: "Entrar" }),
+            el("a", { class: "dl-botao dl-botao-secundario", href: "/cadastro.html?voltar=carrinho", text: "Criar conta" }))));
+        return;
+      }
+      const d = await atualizarConta();
+      if (!lista.isConnected) return;
+      const disp = [], indisp = [];
+      const ref = codigoRef();
+      const bv = d?.boas_vindas || {};
+      const ativo = tipo => beneficio.previa?.tipo && beneficio.tipo === tipo;
+      if (ref && CAMP?.indique && bv.ativo) {
+        const c = { titulo: bv.percentual + "% OFF na primeira compra", detalhe: "Código de amigo " + ref + ". Até " + brl(bv.teto_centavos) + ", em pedidos a partir de " + brl(bv.minimo_centavos) + " em produtos." };
+        if (bv.primeira_compra) disp.push({ ...c, acao: { tipo: "indicacao" }, aplicado: ativo("indicacao") }); else indisp.push({ ...c, motivo: "Vale só na primeira compra." });
+      }
+      const aniv = d?.aniversario;
+      if (CAMP?.aniversario && aniv) {
+        const c = { titulo: "Aniversário Premiado: Pipoca Pequena salgada grátis", detalhe: "Coloque 1 Pipoca Pequena salgada, sem queijo, na sacola." };
+        if (aniv.estado === "disponivel") disp.push({ ...c, acao: { tipo: "aniversario" }, aplicado: ativo("aniversario") });
+        else if (aniv.estado) indisp.push({ ...c, motivo: aniv.motivo || aniv.texto || (aniv.estado === "utilizado" ? "Já utilizado este ano." : "Disponível na semana do seu aniversário.") });
+      }
+      for (const k of d?.cupons || []) {
+        const c = { titulo: k.nome, detalhe: "Código " + k.code + (k.minimo_centavos ? ". Pedidos a partir de " + brl(k.minimo_centavos) + "." : "") + (k.fim ? " Válido até " + new Date(k.fim).toLocaleDateString("pt-BR") + "." : "") };
+        if (k.disponivel) disp.push({ ...c, acao: { tipo: "cupom", cupom: k.code }, aplicado: ativo("cupom") && beneficio.cupom === k.code }); else indisp.push({ ...c, motivo: k.motivo || "Indisponível" });
+      }
+      if (beneficio.previa?.tipo === "cupom" && !disp.some(x => x.aplicado)) disp.unshift({ titulo: beneficio.previa.nome, detalhe: "Código " + beneficio.cupom, acao: { tipo: "cupom", cupom: beneficio.cupom }, aplicado: true });
+      lista.replaceChildren(...[
+        el("h3", { text: "Disponíveis para o pedido" }),
+        disp.length ? disp.map(cartaoCupom) : el("p", { class: "dl-nota", text: "Nenhum cupom disponível agora. Se você recebeu um código, digite acima." }),
+        indisp.length ? el("h3", { text: "Indisponíveis" }) : null,
+        indisp.map(cartaoCupom),
+        CAMP?.indique ? el("a", { class: "dl-acao dl-acao-convite", href: "/minha-conta.html#amigos" },
+          el("span", { class: "dl-acao-icone", html: AMIGOS }),
+          el("span", { class: "dl-acao-texto" }, el("strong", { text: "Pipoca grátis do Clube de Amigos" }), el("small", { text: "Com 3 amigos confirmados você ganha uma Pipoca Pequena. Veja seu código e seu saldo." })),
+          el("span", { class: "dl-acao-seta", html: SETA_DIR })) : null].flat().filter(Boolean));
+      if (preBeneficio) { const pre = preBeneficio; preBeneficio = null; aplicarBeneficio(pre, saida, null); }
+    })();
   }
 
   let clienteAuth;
+  async function sessaoCliente() {
+    try {
+      const cfg = window.tonicoDeliveryConfig;
+      if (!window.supabase || !cfg?.url || !cfg.publicKey) return null;
+      clienteAuth ||= window.supabase.createClient(cfg.url, cfg.publicKey);
+      const { data } = await clienteAuth.auth.getSession();
+      return data?.session || null;
+    } catch { return null; }
+  }
+  // Chamada com a sessão do cliente (o servidor lê a conta pelo token, nunca pelo navegador)
+  async function rpcCliente(nome, args) {
+    let resposta;
+    try { resposta = await clienteAuth.rpc(nome, args); }
+    catch { throw { network: true, message: "Sem conexão com o servidor." }; }
+    if (resposta.error) {
+      const e = resposta.error;
+      if (/fetch|network/i.test(e.message || "") && !e.code) throw { network: true, message: "Sem conexão com o servidor." };
+      throw { message: e.message || "Não foi possível concluir agora.", code: e.code };
+    }
+    return resposta.data;
+  }
+  function linhasParaPrevia() {
+    return carrinho.map(l => {
+      const r = calcular(l);
+      return { product_id: l.product_id, quantity: l.quantity, flavor: l.flavor || null, with_cheese: l.with_cheese === true,
+        cheese: { quantity: l.cheese || 0 }, price: r.valido ? r.total / 100 / l.quantity : 0 };
+    });
+  }
   async function consultarCliente() {
     try {
       const cfg = window.tonicoDeliveryConfig;
@@ -711,43 +978,72 @@
     } catch { return null; }
   }
 
+  // ---------- Finalizar pedido ----------
+  const PIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z" fill="#32bcad" stroke="none"/><path d="M8.5 8.5 12 12l3.5-3.5M8.5 15.5 12 12l3.5 3.5" stroke="#fff" stroke-width="1.6"/></svg>';
+  const CARTAO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 9.5h19M6 15h4"/></svg>';
+  const PINO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" fill="#d50000" stroke="none"/><circle cx="12" cy="9.5" r="2.6" fill="#fff" stroke="none"/></svg>';
+  const LOJA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16v1a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0zM5.5 13v7h13v-7M10 20v-4h4v4"/></svg>';
+  const MOTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h4l3-6h4l1 6M13 11l-2-4H8"/></svg>';
   function renderDados() {
     const salvo = (() => { try { return JSON.parse(localStorage.getItem(CHAVE_CLIENTE)) || {}; } catch { return {}; } })();
     const t = totais();
+    const desconto = descontoAtual();
+    const total = Math.max(t.subtotal - desconto, 0);
     const campo = (nome, rotulo, attrs = {}) => el("label", {}, rotulo, el("input", { name: nome, type: "text", value: salvo[nome] || "", ...attrs }));
-    const radio = (nome, valor, texto, marcado) => el("label", { class: "dl-escolha" }, el("input", { type: "radio", name: nome, value: valor, checked: marcado }), texto);
+    const opcao = (nome, valor, icone, titulo, texto, marcado) => el("label", { class: "dl-opcao-cartao" },
+      el("input", { type: "radio", name: nome, value: valor, checked: marcado }),
+      el("span", { class: "dl-opcao-icone", html: icone }),
+      el("span", { class: "dl-opcao-texto" }, el("strong", { text: titulo }), texto ? el("small", { text: texto }) : null));
     const modoSalvo = salvo.mode === "Retirada na loja" ? "Retirada na loja" : "Entrega";
-    // Formas aceitas: Pix à vista. O crédito à vista em 1x entra com a integração InfinitePay,
-    // validado no servidor. Cartão de débito, parcelamento e boleto não são aceitos.
-    const pagamentoSalvo = salvo.payment === "Pix" ? "Pix" : "";
-    const endereco = el("div", { class: "dl-checkout", style: "padding:0" },
+    // Só InfinitePay, Pix e cartão de crédito (parcelas com as taxas da InfinitePay pagas pelo cliente). Sem débito, sem boleto.
+    const pagamentoSalvo = salvo.payment === "Cartão de crédito" && PAGAMENTO_ONLINE ? "Cartão de crédito" : salvo.payment === "Pix" || !PAGAMENTO_ONLINE ? "Pix" : "";
+    const endereco = el("div", { class: "dl-endereco" },
+      el("p", { class: "dl-endereco-titulo" }, el("span", { html: PINO }), "Seu endereço de entrega"),
       campo("address", "Rua e número", { autocomplete: "street-address", maxlength: "160" }),
       campo("district", "Bairro", { maxlength: "80" }),
       campo("complement", "Complemento ou referência (opcional)", { maxlength: "120" }),
       el("p", { class: "dl-nota", text: "Entrega somente em São José dos Campos/SP. " + deliveryNote }));
-    const retirada = el("p", { class: "dl-nota", text: "Retire na loja: Av. Cidade Jardim, 681, casa 1 — Jardim Satélite, São José dos Campos. Avisamos pelo WhatsApp quando estiver pronto." });
-    const erro = el("p", { class: "dl-aviso-campo", role: "alert", style: "margin:0" });
+    const retirada = el("p", { class: "dl-nota dl-retirada", text: "Retire na loja: Av. Cidade Jardim, 681, casa 1, Jardim Satélite, São José dos Campos. Avisamos pelo WhatsApp quando estiver pronto." });
+    const erro = el("p", { class: "dl-aviso-campo", role: "alert" });
+    const rotuloBotao = () => TESTE ? "Conferir pedido de teste" : total <= 0 ? "Confirmar pedido sem pagamento" : PAGAMENTO_ONLINE ? "Pagar " + brl(total) : "Confirmar pedido";
+    const enviar = el("button", { type: "button", class: "dl-botao dl-botao-laranja dl-botao-cheio" }, el("span", { text: rotuloBotao() }), TESTE || PAGAMENTO_ONLINE ? null : el("span", { text: brl(total) }));
     const telefone = campo("phone", "WhatsApp com DDD", { type: "tel", inputmode: "tel", autocomplete: "tel", placeholder: "(12) 99999-9999", value: salvo.phone || "" });
+    const frete = el("span", { class: "dl-suave" });
+    const resumo = el("div", { class: "dl-totais dl-resumo-pedido" },
+      el("div", {}, el("span", { text: "Subtotal" }), el("span", { text: brl(t.subtotal) })),
+      desconto > 0 ? el("div", { class: "dl-desconto" }, el("span", {}, nomeDesconto() + " ",
+        beneficio.previa?.tipo && !valorPremio() ? el("button", { type: "button", class: "dl-link", text: "Trocar", onclick: () => { etapa = "cupons"; renderCarrinho(); } }) : null),
+        el("span", { text: "− " + brl(desconto) })) : null,
+      el("div", {}, el("span", { text: "Frete" }), frete),
+      el("div", { class: "dl-total" }, el("span", { text: "Total" }), el("span", { text: brl(total) })),
+      total <= 0 ? el("p", { class: "dl-nota", text: "Nada a pagar: o pedido vai direto para a loja, sem passar pelo pagamento." }) : null);
     const form = el("form", { class: "dl-checkout", novalidate: true },
-      campo("name", "Seu nome", { autocomplete: "name", maxlength: "100" }),
-      telefone,
-      el("fieldset", {}, el("legend", { text: "Como quer receber?" }),
-        el("div", { class: "dl-escolhas" }, radio("mode", "Entrega", "Entrega", modoSalvo === "Entrega"), radio("mode", "Retirada na loja", "Retirar na loja", modoSalvo === "Retirada na loja"))),
-      endereco, retirada,
-      el("fieldset", {}, el("legend", { text: "Pagamento" }),
-        el("div", { class: "dl-escolhas" }, radio("payment", "Pix", "Pix", pagamentoSalvo === "Pix")),
-        el("p", { class: "dl-nota", text: "Pix: o código já vem com o valor." })),
-      el("label", {}, "Observações do pedido (opcional)", el("textarea", { name: "notes", maxlength: "300", rows: "2" })),
+      el("section", { class: "dl-bloco" }, el("h3", { text: "Seus dados" }),
+        campo("name", "Seu nome", { autocomplete: "name", maxlength: "100" }), telefone),
+      el("fieldset", { class: "dl-bloco" }, el("legend", { text: "Como você quer receber?" }),
+        el("div", { class: "dl-escolhas" },
+          opcao("mode", "Entrega", MOTO, "Entrega", "Pelo Uber, paga no app quando o pedido ficar pronto", modoSalvo === "Entrega"),
+          opcao("mode", "Retirada na loja", LOJA, "Retirar na loja", "Jardim Satélite, sem custo", modoSalvo === "Retirada na loja")),
+        endereco, retirada),
+      total > 0 ? el("fieldset", { class: "dl-bloco" }, el("legend", { text: "Pagamento" }),
+        el("div", { class: "dl-escolhas dl-escolhas-coluna" },
+          opcao("payment", "Pix", PIX, "Pix", "Aprovação na hora", pagamentoSalvo === "Pix"),
+          PAGAMENTO_ONLINE ? opcao("payment", "Cartão de crédito", CARTAO, "Cartão de crédito", "À vista ou parcelado (as taxas do parcelamento aparecem no checkout)", pagamentoSalvo === "Cartão de crédito") : null),
+        el("p", { class: "dl-nota", text: PAGAMENTO_ONLINE ? "Você paga no checkout seguro da InfinitePay. A confirmação do pagamento é feita pelo servidor." : "O pagamento online pela InfinitePay ainda não está liberado nesta versão." }))
+        : el("input", { type: "hidden", name: "payment", value: "Pix" }),
+      el("section", { class: "dl-bloco" }, el("h3", { text: "Resumo do pedido" }), resumo),
+      el("label", { class: "dl-bloco-obs" }, "Observações do pedido (opcional)", el("textarea", { name: "notes", maxlength: "300", rows: "2" })),
       el("label", { class: "dl-lembrar" }, el("input", { type: "checkbox", name: "remember", checked: Boolean(salvo.name) }), "Lembrar meus dados neste aparelho"),
       erro);
     const atualizarModo = () => {
       const entrega = form.elements.mode.value !== "Retirada na loja";
       endereco.hidden = !entrega;
       retirada.hidden = entrega;
+      frete.textContent = entrega ? "pelo Uber, pago no app" : "Grátis (retirada)";
     };
     form.addEventListener("change", e => {
       if (e.target.name === "mode") { atualizarModo(); medir("add_shipping_info", carrinho, { shipping_tier: e.target.value === "Entrega" ? "entrega" : "retirada_na_loja" }); }
-      if (e.target.name === "payment") medir("add_payment_info", carrinho, { payment_type: "pix" });
+      if (e.target.name === "payment") medir("add_payment_info", carrinho, { payment_type: e.target.value === "Pix" ? "pix" : "credit_card" });
     });
     $("input", telefone).addEventListener("input", e => {
       const d = e.target.value.replace(/\D/g, "").slice(0, 11);
@@ -768,15 +1064,12 @@
       form.elements.remember.checked = false;
     });
     atualizarModo();
-    const enviar = el("button", { type: "button", class: "dl-botao" }, el("span", { text: TESTE ? "Conferir pedido de teste" : "Confirmar pedido" }), el("span", { text: brl(t.subtotal) }));
     enviar.onclick = () => finalizar(form, erro, enviar);
     form.onsubmit = e => { e.preventDefault(); enviar.click(); };
-    conteudoCarrinho.replaceChildren(
-      ...cabecalhoCarrinho("Seus dados"),
-      el("div", { class: "dl-folha-rolagem" }, form),
-      el("div", { class: "dl-folha-rodape" },
-        el("button", { type: "button", class: "dl-botao dl-botao-secundario", text: "Voltar", onclick: () => { etapa = "itens"; renderCarrinho(); } }),
-        enviar));
+    troca(
+      ...cabecalhoCarrinho("Finalizar pedido", () => { etapa = "itens"; renderCarrinho(); }),
+      el("div", { class: "dl-folha-rolagem dl-fundo-cinza" }, form),
+      el("div", { class: "dl-folha-rodape" }, enviar));
     dialogoCarrinho.scrollTop = 0;
   }
 
@@ -798,6 +1091,7 @@
     if (problema) { erro.scrollIntoView({ block: "nearest" }); return; }
 
     const total = totais().subtotal;
+    const premio = linhaPremio();
     const linhas = carrinho.map(l => {
       const linha = { product_id: l.product_id, quantity: l.quantity, choices: l.choices || {}, cheese: l.cheese || 0, note: l.note || "" };
       if (l.flavor) linha.flavor = l.flavor;
@@ -805,23 +1099,51 @@
       return linha;
     });
     // O mesmo identificador é reenviado se a conexão cair, para não duplicar o pedido
-    const assinatura = JSON.stringify([pedido, linhas]);
+    const assinatura = JSON.stringify([pedido, linhas, premio?.recompensa || null, beneficio.tipo, beneficio.cupom]);
     if (!pedidoEmAndamento || pedidoEmAndamento.assinatura !== assinatura) pedidoEmAndamento = { id: cryptoId(), assinatura };
 
     botao.disabled = true;
     const rotulo = $("span", botao).textContent;
     $("span", botao).textContent = TESTE ? "Conferindo…" : "Registrando…";
     try {
-      const r = await tonicoApi.rpc("place_order_v2", {
+      const args = {
         p_request: pedidoEmAndamento.id, p_name: pedido.name, p_phone: pedido.phone, p_mode: pedido.mode,
         p_address: pedido.address, p_district: pedido.district, p_complement: pedido.complement,
         p_payment: pedido.payment, p_notes: pedido.notes, p_lines: linhas, p_test: TESTE,
-      });
+      };
+      const ref = codigoRef();
+      const sessao = CAMP ? await sessaoCliente() : null;
+      const extras = {
+        // O código de amigo segue mesmo sem escolher o desconto: a indicação vale na primeira compra (só com conta)
+        p_ref: sessao && ref && CAMP?.indique ? ref : null,
+        p_coupon: beneficio.tipo === "cupom" ? beneficio.cupom || null : null,
+        p_aniversario: beneficio.tipo === "aniversario",
+      };
+      if (premio) extras.p_recompensa = premio.recompensa;
+      if (beneficio.tipo === "cupom" && !extras.p_coupon) throw { message: "Digite o código do cupom ou remova o cupom da sacola." };
+      let r;
+      if (sessao) {
+        // Com conta: o servidor liga o pedido ao cliente e aplica o benefício
+        try { r = await rpcCliente("place_order_v3", { ...args, ...extras }); }
+        catch (e) {
+          if (e.code === "PGRST202" && !beneficio.tipo && !premio) r = await tonicoApi.rpc("place_order_v2", args);
+          else throw e;
+        }
+      } else {
+        if (beneficio.tipo || premio) throw { message: "Entre na sua conta para usar o benefício." };
+        if (CAMP) {
+          try { r = await tonicoApi.rpc("place_order_v3", { ...args, p_ref: null, p_coupon: null, p_aniversario: false }); }
+          catch (e) { if (/place_order_v3|Could not find/i.test(e.message || "") && pedido.payment === "Pix") r = await tonicoApi.rpc("place_order_v2", args); else throw e; }
+        } else {
+          if (pedido.payment !== "Pix") throw { message: "No momento, só aceitamos Pix." };
+          r = await tonicoApi.rpc("place_order_v2", args);
+        }
+      }
       if (f.remember.checked) {
         try { localStorage.setItem(CHAVE_CLIENTE, JSON.stringify({ name: pedido.name, phone: f.phone.value, mode: pedido.mode, address: pedido.address, district: pedido.district, complement: pedido.complement, payment: pedido.payment })); } catch {}
       } else { try { localStorage.removeItem(CHAVE_CLIENTE); } catch {} }
       if (TESTE) mostrarTeste(r, total);
-      else mostrarPronto(r, pedido);
+      else { beneficio = { tipo: "", cupom: "", previa: null }; contaCupons = null; mostrarPronto(r, pedido); }
     } catch (falha) {
       botao.disabled = false;
       $("span", botao).textContent = rotulo;
@@ -831,67 +1153,80 @@
         return;
       }
       erro.textContent = falha.message;
-      if (/cardápio|indisponível|Só temos|fechada|mínimo/i.test(falha.message)) recarregarCatalogo();
+      if (/cardápio|indisponível|Só temos|fechada|mínimo/i.test(falha.message || "")) recarregarCatalogo();
     }
   }
 
   function linhaTexto(l) {
     return "• " + l.quantity + " × " + l.name + (l.note ? " (" + l.note + ")" : "") + " — " + brl(centavos(l.line_total ?? l.price * l.quantity));
   }
-  function linkWhatsapp(pedido, r) {
-    const linhas = r ? r.lines.map(linhaTexto) : carrinho.map(l => "• " + l.quantity + " × " + (P[l.product_id]?.display || l.product_id) + (escolhasPipoca(l).length ? " (" + escolhasPipoca(l).join("; ") + ")" : ""));
-    const partes = ["🍿 *" + (r ? "Novo pedido " + r.code : "Pedido") + "* — Delivery Tonico Pipoqueiro", "", "*Itens:*", ...linhas, ""];
-    if (r) partes.push("*Total dos produtos: " + brl(centavos(r.total)) + "*", "");
-    partes.push("*Nome:* " + pedido.name, "*WhatsApp:* " + formatPhone(pedido.phone), "*Receber:* " + pedido.mode);
-    if (pedido.mode === "Entrega") {
-      partes.push("*Endereço:* " + pedido.address + " — " + pedido.district + " — São José dos Campos/SP");
-      if (pedido.complement) partes.push("*Complemento/referência:* " + pedido.complement);
-      partes.push("*Entrega:* por minha conta, pelo Uber, quando o pedido estiver pronto");
-    }
-    partes.push("*Pagamento:* " + pedido.payment);
-    if (pedido.notes) partes.push("*Observações:* " + pedido.notes);
-    if (r?.token) partes.push("", "Acompanhar pedido: " + tonicoSiteUrl("/acompanhar?pedido=" + r.token));
-    return "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent(partes.join("\n"));
-  }
 
   function mostrarTeste(r, totalNavegador) {
-    const confere = centavos(r.total) === totalNavegador;
-    conteudoCarrinho.replaceChildren(
-      ...cabecalhoCarrinho("Pedido de teste conferido"),
+    const desconto = centavos(r.desconto || 0);
+    const confere = centavos(r.total_produtos ?? r.total) === totalNavegador;
+    troca(
+      ...cabecalhoCarrinho("Pedido de teste conferido", () => { etapa = "itens"; renderCarrinho(); }),
       el("div", { class: "dl-folha-rolagem" },
         el("div", { class: "dl-pronto" },
           el("p", { class: confere ? "dl-confere" : "dl-nao-confere", text: confere ? "✓ O servidor calculou o mesmo total mostrado na loja." : "Atenção: o servidor calculou um total diferente do mostrado na loja." }),
           el("ul", { class: "dl-linha-detalhes" }, r.lines.map(l => el("li", { text: linhaTexto(l) }))),
           el("div", { class: "dl-totais", style: "margin:0" },
             Number(r.savings) > 0 ? el("div", { class: "dl-desconto" }, el("span", { text: "Desconto dos combos" }), el("span", { text: "− " + brl(centavos(r.savings)) })) : null,
+            desconto > 0 ? el("div", { class: "dl-desconto" }, el("span", { text: r.beneficio?.nome || "Benefício" }), el("span", { text: "− " + brl(desconto) })) : null,
             el("div", { class: "dl-total" }, el("span", { text: "Total do servidor" }), el("span", { text: brl(centavos(r.total)) })),
-            el("div", {}, el("span", { text: "Total mostrado na loja" }), el("span", { text: brl(totalNavegador) }))),
+            el("div", {}, el("span", { text: "Produtos mostrados na loja" }), el("span", { text: brl(totalNavegador) }))),
+          r.beneficio?.erro ? el("p", { class: "dl-alerta", style: "margin:0", text: r.beneficio.erro }) : null,
           r.open ? null : el("p", { class: "dl-alerta", style: "margin:0", text: "A loja está fechada agora: na versão publicada, este pedido seria recusado até o horário de abertura." }),
-          el("p", { class: "dl-nota", text: "Versão de teste: nada foi registrado, cobrado ou enviado ao Tonico. O carrinho continua salvo." }))),
+          el("p", { class: "dl-nota", text: "Versão de teste: nada foi registrado, cobrado ou enviado ao Tonico. A sacola continua salva." }))),
       el("div", { class: "dl-folha-rodape" },
         el("button", { type: "button", class: "dl-botao dl-botao-secundario", text: "Voltar ao carrinho", onclick: () => { etapa = "itens"; renderCarrinho(); } }),
         el("button", { type: "button", class: "dl-botao", text: "Continuar comprando", style: "justify-content:center", onclick: () => dialogoCarrinho.close() })));
   }
 
+  // Pagamento online: o servidor cria (ou devolve) o link do pedido; o valor vem do banco, não daqui
+  async function abrirPagamento(token) {
+    const cfg = window.tonicoDeliveryConfig || {};
+    const resp = await fetch(String(cfg.url || "").replace(/\/$/, "") + "/functions/v1/infinitepay-create", {
+      method: "POST", headers: { "Content-Type": "application/json", apikey: cfg.publicKey, Authorization: "Bearer " + cfg.publicKey }, body: JSON.stringify({ token }) });
+    const d = await resp.json().catch(() => ({}));
+    if (!resp.ok || !d.url) throw new Error(d.error || "Não foi possível abrir o pagamento agora.");
+    return d.url;
+  }
+  function caixaPagamentoOnline(r) {
+    const msg = el("p", { class: "dl-nota", role: "status", text: "Abrindo o pagamento seguro da InfinitePay…" });
+    const botao = el("button", { type: "button", class: "dl-botao dl-botao-laranja", style: "justify-content:center", text: "Pagar agora" });
+    const ir = async () => {
+      botao.disabled = true; msg.textContent = "Abrindo o pagamento seguro da InfinitePay…";
+      try { location.href = await abrirPagamento(r.token); }
+      catch (e) { botao.disabled = false; msg.textContent = e.message + " Seu pedido está salvo: tente de novo ou acompanhe pelo link abaixo."; }
+    };
+    botao.onclick = ir;
+    setTimeout(ir, 400);
+    return el("div", { class: "dl-pagar" }, el("p", { text: "Total a pagar: " + brl(centavos(r.total)) + ". Pix ou cartão de crédito no checkout da InfinitePay." }), botao, msg);
+  }
   function mostrarPronto(r, pedido) {
     const meus = (() => { try { return JSON.parse(localStorage.getItem("tonico-my-orders")) || []; } catch { return []; } })().filter(x => x.token !== r.token);
     meus.unshift({ code: r.code, token: r.token, created_at: new Date().toISOString() });
     try { localStorage.setItem("tonico-my-orders", JSON.stringify(meus.slice(0, 20))); } catch {}
-    const whatsappLink = linkWhatsapp(pedido, r);
     carrinho = [];
     pedidoEmAndamento = null;
     salvarCarrinho();
     const acompanhar = tonicoSiteUrl("/acompanhar?pedido=" + r.token);
-    conteudoCarrinho.replaceChildren(
-      ...cabecalhoCarrinho("Pedido registrado!"),
+    const semCobranca = r.sem_cobranca === true || centavos(r.total) <= 0;
+    const atendimento = "https://wa.me/" + tonicoWhatsapp() + "?text=" + encodeURIComponent("Olá, Tonico! Tenho uma dúvida sobre o pedido " + r.code + ".");
+    troca(
+      ...cabecalhoCarrinho(semCobranca ? "Pedido confirmado!" : "Pedido registrado!"),
       el("div", { class: "dl-folha-rolagem" },
         el("div", { class: "dl-pronto" },
           el("p", {}, "Código do pedido: ", el("span", { class: "dl-codigo", text: r.code })),
-          el("p", { text: "Total dos produtos: " + brl(centavos(r.total)) }),
-          paymentBox(pedido.payment, { total: Number(r.total), code: r.code }),
-          el("a", { class: "dl-botao", href: whatsappLink, target: "_blank", rel: "noopener", style: "justify-content:center" }, "Enviar pedido no WhatsApp do Tonico"),
+          Number(r.desconto) > 0 ? el("p", { text: (r.beneficio?.nome || "Benefício") + ": − " + brl(centavos(r.desconto)) }) : null,
+          semCobranca
+            ? el("p", { class: "dl-pago", text: "Não há nada a pagar: sua pipoca do Clube de Amigos está garantida. Avisamos pelo WhatsApp quando o pedido estiver pronto." })
+            : PAGAMENTO_ONLINE ? caixaPagamentoOnline(r)
+            : el("p", { class: "dl-alerta", style: "margin:0", text: "Total do pedido: " + brl(centavos(r.total)) + ". O pagamento online pela InfinitePay ainda não está liberado nesta versão: o pedido fica aguardando pagamento." }),
           el("a", { class: "dl-botao dl-botao-secundario", href: acompanhar }, "Acompanhar pedido"),
-          el("p", { class: "dl-nota", text: pedido.mode === "Entrega" ? deliveryNote : "Avisamos pelo WhatsApp quando o pedido estiver pronto para retirar." }))),
+          el("p", { class: "dl-nota", text: pedido.mode === "Entrega" ? deliveryNote : "Avisamos pelo WhatsApp quando o pedido estiver pronto para retirar." }),
+          el("a", { class: "dl-link", href: atendimento, target: "_blank", rel: "noopener", text: "Dúvidas? Fale com o Tonico pelo WhatsApp" }))),
       el("div", { class: "dl-folha-rodape" },
         el("button", { type: "button", class: "dl-botao dl-botao-secundario", text: "Voltar à loja", onclick: () => dialogoCarrinho.close() })));
   }
@@ -910,7 +1245,9 @@
   for (const d of [dialogoProduto, dialogoCarrinho]) {
     d.addEventListener("click", e => { if (e.target === d) d.close(); });
   }
-  $('[data-acao="ver-carrinho"]').onclick = abrirCarrinho;
+  for (const b of $$('[data-acao="ver-carrinho"]')) b.onclick = abrirCarrinho;
+  for (const b of $$('[data-nav="cupons"]')) b.onclick = abrirCupons;
+  for (const a of $$('[data-nav="inicio"]')) a.onclick = e => { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
 
   // Homologação privada: a loja só aparece quando o servidor diz que o delivery
   // está aberto e visível. Sem resposta ou com erro, mostra "Em breve".
@@ -929,10 +1266,62 @@
           el("a", { class: "dl-link", href: "/", text: "Voltar ao início" }))));
   }
 
+  async function montarFaixaConta() {
+    const sessao = await sessaoCliente();
+    // Pedidos: com conta, a lista da Central; sem conta, os pedidos feitos neste aparelho
+    for (const a of $$('[data-nav="pedidos"]')) a.href = sessao ? "/minha-conta.html#pedidos" : "/login.html";
+    if (!CAMP || !(CAMP.indique || CAMP.recompensas || CAMP.aniversario || CAMP.cupons) || $(".dl-conta")) return;
+    const faixa = el("section", { class: "dl-conta", "aria-label": "Sua conta" });
+    if (!sessao) {
+      faixa.append(el("p", {}, el("strong", { text: "Clube da Pipoca: " }), "crie sua conta ou entre para ver seus pedidos, usar cupons e receber os benefícios do Clube da Pipoca. Também dá para comprar sem conta."),
+        el("div", { class: "dl-conta-links" }, el("a", { class: "dl-botao dl-botao-laranja", href: "/login.html?voltar=loja", text: "Entrar" }), el("a", { class: "dl-link", href: "/cadastro.html?voltar=loja", text: "Criar conta" })));
+    } else {
+      let p = null, c = null, a = null;
+      try { [p, c, a] = await Promise.all([rpcCliente("cliente_perfil", {}), rpcCliente("cliente_cupons", {}).catch(() => null), CAMP.indique ? rpcCliente("cliente_amigos", {}).catch(() => null) : null]); } catch { return; }
+      contaCupons = c;
+      const kit = p.pontos_por_kit || 10, saldo = Math.max(p.saldo || 0, 0), kits = Math.floor(saldo / kit);
+      const aniv = c?.aniversario?.estado === "disponivel";
+      const nCup = (c?.cupons || []).filter(k => k.disponivel).length + (aniv ? 1 : 0);
+      const partes = [];
+      if (CAMP.recompensas) partes.push(saldo + (saldo === 1 ? " ponto" : " pontos") + " no Kit Família" + (kits ? " (kit liberado!)" : ""));
+      if (a) partes.push(a.saldo + (a.saldo === 1 ? " amigo" : " amigos") + " no Clube de Amigos");
+      if (aniv) partes.push("presente de aniversário disponível");
+      faixa.append(el("p", {}, el("strong", { text: "Olá, " + String(p.nome || "").split(" ")[0] + "! " }), partes.join(" · ") + "."),
+        el("div", { class: "dl-conta-links" },
+          a ? el("a", { class: "dl-link", href: "/minha-conta.html#amigos", text: a.maior_disponivel ? "Resgatar minha pipoca" : "Clube de Amigos" }) : null,
+          el("a", { class: "dl-link", href: "/minha-conta.html#pontos" + (kits ? "/resgatar" : ""), text: kits ? "Resgatar meu Kit Família" : "Meus pontos" }),
+          el("button", { type: "button", class: "dl-link", text: nCup ? "Meus cupons (" + nCup + ")" : "Meus cupons", onclick: abrirCupons })));
+    }
+    ($(".dl-indique") || $(".dl-categorias")).after(faixa);
+  }
+  // Clube de Amigos Tonico: banner com as três recompensas (fotos oficiais dos produtos)
+  function montarBannerIndique() {
+    if (!LOGADO || !CAMP?.indique || $(".dl-indique")) return;
+    const niveis = (CAMP.amigos_niveis || []).filter(n => n.disponivel !== false);
+    const pct = CAMP.amigo_percentual || 10, teto = CAMP.amigo_teto_centavos || 500, minimo = CAMP.amigo_minimo_centavos || 2500;
+    $(".dl-categorias").after(el("section", { class: "dl-indique", "aria-labelledby": "dl-indique-titulo" },
+      el("div", { class: "dl-indique-texto" },
+        el("p", { class: "dl-indique-marca", text: "Clube de Amigos Tonico" }),
+        el("h2", { id: "dl-indique-titulo", text: "Indique, Compartilhe e Ganhe!" }),
+        el("p", { class: "dl-indique-slogan", text: "Quanto mais amigos, mais pipoca!" }),
+        el("p", { class: "dl-indique-amigo", text: "Seus amigos ganham " + pct + "% de desconto na primeira compra (até " + brl(teto) + ", em pedidos a partir de " + brl(minimo) + ")." }),
+        el("a", { class: "dl-botao dl-botao-laranja", href: "/minha-conta.html#amigos" }, el("span", { text: "Convidar amigos" }), el("span", { class: "dl-botao-seta", html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>' }))),
+      niveis.length ? el("ul", { class: "dl-indique-niveis" }, niveis.map(n => el("li", {},
+        n.imagem ? el("img", { src: n.imagem, alt: "", loading: "lazy", decoding: "async" }) : null,
+        el("strong", { text: n.amigos + " amigos" }), el("span", { text: n.nome }), el("em", { text: "Grátis" })))) : null));
+  }
+  // Pré-visualização só no computador de quem desenvolve: página de teste aberta em localhost.
+  // Em qualquer endereço publicado a loja segue o que o servidor responder.
+  const PREVIA_LOCAL = TESTE && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+
   async function iniciar() {
     let situacao = null;
     try { if (tonicoApi.ready()) situacao = await tonicoApi.rpc("delivery_public_status", {}); } catch {}
-    if (!situacao || situacao.visivel !== true) { mostrarEmBreve(); return; }
+    if (!situacao || situacao.visivel !== true) {
+      if (!PREVIA_LOCAL) { mostrarEmBreve(); return; }
+      $(".dl-pagina").prepend(el("p", { class: "dl-alerta dl-previa-local", role: "note",
+        text: "Pré-visualização local de teste: o delivery continua fechado ao público e nenhum pedido é gravado." }));
+    }
     corpo.classList.add("dl-liberado");
     try {
       if (!tonicoApi.ready()) throw new Error("config");
@@ -951,6 +1340,11 @@
     montarAbas();
     montarPesquisa();
     montarCompartilhar();
+    try { CAMP = await tonicoApi.rpc("delivery_campanhas_publicas", {}); } catch { CAMP = null; }
+    LOGADO = Boolean(await sessaoCliente());
+    for (const a of $$("[data-so-conta]")) a.hidden = !LOGADO;
+    montarBannerIndique();
+    montarFaixaConta();
     atualizarBarra();
     medir("view_item_list", C.highlights.filter(id => P[id]).map(id => ({ product_id: id, quantity: 1 })), { item_list_name: C.settings.highlight_title });
     if (ABRIR_CARRINHO && carrinho.length) abrirCarrinho();
